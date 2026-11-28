@@ -78,11 +78,37 @@ class ScreenshotCapture:
         self._last_capture: dict[tuple, float] = {}
         self._lock = threading.Lock()
 
+        # 变化检测与 OCR 都依赖 numpy/cv2/onnxruntime，这些外挂在应用根 vendor/，
+        # 不打包进 exe（保持 38MB 轻量）。启动即挂载，避免变化检测静默降级。
+        self._vendor_dir = self._ensure_vendor_on_path()
+
         logger.info(
             "截图采集已配置: 全局 %d 分钟 / CAD %d 分钟 / OCR=%s / 保留 %d 天 %dMB",
             self._interval // 60, self._cad_interval // 60,
             self._ocr_enabled, self._retention_days, self._max_bytes // 1024 // 1024,
         )
+
+    def _ensure_vendor_on_path(self) -> Path | None:
+        """把应用根 vendor/ 追加到 sys.path（OCR / numpy / cv2 外挂依赖）。
+
+        frozen exe 里 __file__ 指向 _MEI 临时目录，必须优先用 settings._app_root；
+        append 到末尾，保证 exe 内已打包的 PIL/yaml 等优先于 vendor 同名包。
+        """
+        import sys
+
+        candidates: list[Path] = []
+        root = getattr(self._settings, "_app_root", None)
+        if root:
+            candidates.append(Path(root) / "vendor")
+        candidates.append(Path(__file__).resolve().parents[2] / "vendor")
+        for candidate in candidates:
+            if candidate.is_dir():
+                if str(candidate) not in sys.path:
+                    sys.path.append(str(candidate))
+                logger.info("外挂依赖目录已挂载: %s", candidate)
+                return candidate
+        logger.info("未找到 vendor/ 目录，OCR 与变化检测将使用内置或降级实现")
+        return None
 
     # ==================== 生命周期 ====================
 
@@ -241,24 +267,7 @@ class ScreenshotCapture:
     def _ocr_text(self, image) -> str:
         if self._ocr is None:
             try:
-                # OCR 依赖放在应用根目录的 vendor/（不打包进 exe，保持 exe 轻量）。
-                # 冻结版 exe 里 __file__ 指向 _MEI 临时目录，不能用它反推项目根；
-                # 必须用 settings._app_root（config/config.yaml 的上级），源码版/打包版一致。
-                import sys
-                vendor = None
-                root = getattr(self._settings, "_app_root", None)
-                if root:
-                    candidate = Path(root) / "vendor"
-                    if candidate.is_dir():
-                        vendor = candidate
-                if vendor is None:
-                    candidate = Path(__file__).resolve().parents[2] / "vendor"
-                    if candidate.is_dir():
-                        vendor = candidate
-                if vendor is not None and str(vendor) not in sys.path:
-                    # 追加到末尾：exe 已打包的 PIL/yaml/packaging 等优先，
-                    # 只从 vendor 补 exe 未包含的 numpy/cv2/onnxruntime/rapidocr
-                    sys.path.append(str(vendor))
+                # vendor/ 已在 __init__ 挂载到 sys.path（见 _ensure_vendor_on_path）
                 from rapidocr_onnxruntime import RapidOCR
                 self._ocr = RapidOCR()
             except Exception:

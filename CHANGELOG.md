@@ -13,7 +13,10 @@
 - **版本号统一 5.5.2 → 5.5.3**：`pyproject.toml` / `web_api.py` / 前端 `AboutView.tsx`（此前 About 页还停留在 5.4.0，一并修正）
 
 ### 说明
-- **exe 暂未重打包**：按用户安排，本轮先更新文档并同步 GitHub，暂不中断正在运行的应用去替换 `dist/WorkTrace.exe`。源码与 `vendor/` 已就位，下次打包后运行中的 exe 即自动具备 OCR；源码方式（`python -m src.main`）当前已可用
+- **exe 已重打包（2026-11-28 17:43）**：`dist/WorkTrace.exe` 更新为 v5.5.3（38MB，保持单文件轻量），运行中的应用已重启
+  - `blackbox.spec` 显式排除 `cv2 / onnxruntime / rapidocr* / pyclipper / shapely`：否则 PyInstaller 会顺着函数内 import 把 OCR 依赖拖进 exe（实测涨到 94MB），且可能收集到不完整的原生依赖、在 `sys.path` 中优先于 vendor 加载
+  - `ScreenshotCapture` 改为**初始化即挂载 `vendor/`**（新增 `_ensure_vendor_on_path()`）：原先只在首次 OCR 时才挂载，导致变化检测（同样依赖 numpy）在打包版静默降级；现在挂载点唯一，源码版/打包版行为一致
+  - 打包版实测：日志 `外挂依赖目录已挂载` + 截图 OCR 识别 **869 字**并入库；同一应用在旧 v5.5.2 exe 下为 **0 字**，对比确认修复生效
 - OCR 为纯本地增强（onnxruntime CPU 推理），零 API 成本、不联网；即使 `vendor/` 缺失也会自动降级，截图/变化检测/CAD 视觉概要/截图回看照常工作
 - 文档同步：README（新增截图回看/OCR/分类治理特性 + 「可选：启用本地 OCR」章节 + 数据目录）、PRD（v5.5.3 状态/架构/功能规格/版本历史）、使用说明（截图回看视图 + OCR + 开机自启）、HANDOVER（当前快照覆盖更新）
 

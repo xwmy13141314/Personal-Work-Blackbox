@@ -10,7 +10,7 @@
 
 **v5.5.0~v5.5.2（2026-11-28，本地改动）**：截图回看 + 变化检测 + 90天/1GB 保留 + CAD 视觉概要；分类补全（工程设计/业务平台，12 类）+ 自定义规则热生效；剪贴板进日报；UIA 乱码/错位修复；碎片会话合并；统计页按中文分类；全链路分类核对 + 空进程名/系统界面虚假活跃治理。日志统一到 `logs/`（运行日志 `worktrace.log` 5MB×5、每日 `logs/daily/`、截图 `logs/screenshots/`）；单实例守卫；开机自启（注册表 Run 项，**会被清理工具周期性删除，需重建**）；打包版全局快捷键 ToUnicodeEx 签名修复。
 
-**重要约定**：`dist/`、`data/`、`logs/`、`backups/`、`web_frontend/`、`config/config.yaml`、`vendor/`、`.workbuddy/`、`_local_source_backup_*/` 全部 gitignored，禁止上传（含个人隐私与第三方二进制）。实际运行的是 `dist/WorkTrace.exe`（v5.5.2；v5.5.3 源码已就绪但暂未重打包，按用户安排先同步文档）。
+**重要约定**：`dist/`、`data/`、`logs/`、`backups/`、`web_frontend/`、`config/config.yaml`、`vendor/`、`.workbuddy/`、`_local_source_backup_*/` 全部 gitignored，禁止上传（含个人隐私与第三方二进制）。实际运行的是 `dist/WorkTrace.exe`（**v5.5.3，2026-11-28 17:43 重打包，已带 OCR**；38MB，OCR 依赖外挂 `vendor/`）。
 
 **历史背景**：v5.3.0 的 `.git` 曾严重损坏，v4.4.0~v5.3.0 提交对象永久丢失，最终以一次 `release(v5.3.0)` squash 提交对齐远程 `95d20bee` 后推送。因此 v4.3.2~v5.2.0 无独立提交历史，内容以 CHANGELOG/PRD 为准。
 
@@ -48,8 +48,8 @@
 **更早：v4.4.0 待办删除归档（commit `b26a91a2`，未推送）；v4.3.x 安全加固/看板/换肤（已发 Release）。**
 
 ## 4. 下一步计划
-1. **推送 v5.5.3 到 GitHub main**（本轮）：确认 `.gitignore` 已排除 data/logs/config.yaml/vendor/backups 后提交；无 tty 推送用 gh credential helper（见 §7）
-2. **【可选】重打包 exe**：源码已就绪（v5.5.3 OCR 修复），下次打包后运行中的 exe 自动具备 OCR；先关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec` → 替换 `dist/WorkTrace.exe` → 重启 + 重建自启 Run 项（若被清）
+1. **推送 v5.5.3 到 GitHub main**（本轮）：文档与打包改动一并提交；无 tty 推送用 gh credential helper（见 §7）
+2. **【已完成】重打包 exe（2026-11-28 17:43）**：`blackbox.spec` 显式排除 cv2/onnxruntime/rapidocr（否则 exe 涨到 94MB 且可能与 vendor 冲突），`ScreenshotCapture` 初始化即挂载 `vendor/`；打包版实测 OCR 869 字（旧版 0 字）。重打包流程仍是：关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec` → 重启 + 检查自启 Run 项
 3. **【可选】发布 GitHub Release**：`git tag -a v5.5.3 -m "..."` → `git push origin v5.5.3` → `gh release create v5.5.3 dist/WorkTrace.exe`
 4. 待用户试用反馈后定后续方向（见 PRD §2）
 

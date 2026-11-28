@@ -94,7 +94,7 @@ Windows 持久化设置（PowerShell，重启后仍生效）：
 pip install --target vendor "onnxruntime==1.20.1" "numpy==2.2.6" "rapidocr_onnxruntime==1.2.3"
 ```
 
-- 装好后**无需改代码、无需重启**：截图时自动加载 `vendor/` 做 OCR；未安装则自动降级为「只存图、不识别」，截图/变化检测/CAD 概要/回看界面照常工作
+- 装好后**重启应用生效**：启动时自动把 `vendor/` 挂到 `sys.path`（截图与变化检测共用），之后截图自动做 OCR；未安装则自动降级为「只存图、不识别」，截图/变化检测/CAD 概要/回看界面照常工作
 - **版本必须锁定**：`onnxruntime 1.32.0` + `numpy 2.5.4` 在 Python 3.13 下加载原生 `.pyd` 会触发访问冲突崩溃（`0xC0000005`），已验证的可用组合是 `1.20.1 / 2.2.6 / 1.2.3`
 - `vendor/` 约 340MB 第三方二进制，已加入 `.gitignore`，**不会上传 GitHub**
 - 可在 `config.yaml` 的 `screenshot.ocr_enabled` 关掉 OCR（仅影响画面文字，不影响截图本身）

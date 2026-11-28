@@ -147,6 +147,16 @@ a = Analysis(
         'IPython',
         'pytest',
         'pytest_asyncio',
+        # OCR 依赖外挂 vendor/（约 340MB），不打包进 exe：保持单文件 ~38MB。
+        # 运行期由 ScreenshotCapture._ensure_vendor_on_path() 从应用根 vendor/ 加载。
+        # 若不排除，PyInstaller 会顺着函数内的 import 把 cv2/onnxruntime 拖进来，
+        # 既让 exe 涨到 ~94MB，又可能收集到不完整的原生依赖而优先于 vendor 加载。
+        'cv2',
+        'onnxruntime',
+        'rapidocr_onnxruntime',
+        'rapidocr',
+        'pyclipper',
+        'shapely',
         # 排除未使用的大型库
         'tkinter',
         'unittest',
