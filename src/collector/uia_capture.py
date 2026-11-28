@@ -45,6 +45,7 @@ import ctypes
 import logging
 import re
 import threading
+from difflib import SequenceMatcher
 import time
 from typing import Callable
 
@@ -117,7 +118,12 @@ def diff_increment(old: str, new: str) -> str:
 
     - 尾部追加（主模式，实测最常见）→ 直接取增量
     - 退格删除 → 空串
-    - 中间修改/替换 → 取最长公共前缀之后的部分
+    - 中间插入/替换 → 只取真正插入的那一段
+
+    2026-11-28 修复：旧实现取「最长公共前缀之后的全部内容」，
+    中间插入时会把后面的旧文本一起当成新输入（如"请查看图内容"→"请查看图片内容"
+    返回"片内容"），导致整段旧文字替换刚敲的键。改用 SequenceMatcher 只取
+    insert/replace 对应的新片段。
     """
     if not new:
         return ""
@@ -129,12 +135,14 @@ def diff_increment(old: str, new: str) -> str:
         return new[len(old):]
     if old.startswith(new):
         return ""  # 纯删除，不产出新文本
-    lcp = 0
-    for a, b in zip(old, new):
-        if a != b:
-            break
-        lcp += 1
-    return new[lcp:]
+
+    matcher = SequenceMatcher(None, old, new, autojunk=False)
+    parts: list[str] = []
+    for tag, _i1, _i2, j1, j2 in matcher.get_opcodes():
+        if tag in ("insert", "replace"):
+            parts.append(new[j1:j2])
+    delta = "".join(parts)
+    return delta if delta.strip() else ""
 
 
 def merge_keyboard_and_uia(keyboard_text: str, uia_delta: str) -> str:
@@ -143,9 +151,9 @@ def merge_keyboard_and_uia(keyboard_text: str, uia_delta: str) -> str:
     核心场景：UIA 有汉字而键盘只有拼音字母 → 采用 UIA（真实上屏文本）。
     提为模块级函数，便于主进程（uia_worker_capture.py）与子进程共用同一套策略。
     """
-    # 防呆：增量异常大（切换输入框/整段粘贴）→ 保留键盘文本
-    if len(uia_delta) > max(80, len(keyboard_text) * 4 + 40) \
-            and len(uia_delta) > _PASTE_THRESHOLD:
+    # 防呆：增量远大于键盘文本（切换输入框/整段旧文字）→ 保留键盘文本
+    # 2026-11-28：旧实现要求同时超过 300 字才拦截，短文本错位挡不住。
+    if len(uia_delta) > max(120, len(keyboard_text) * 6 + 30):
         return keyboard_text
 
     kb_cjk = len(_CJK_RE.findall(keyboard_text))

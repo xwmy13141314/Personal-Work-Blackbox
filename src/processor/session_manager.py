@@ -113,6 +113,14 @@ class SessionManager:
             if self._is_paused:
                 return
 
+            if not to_ctx.is_valid:
+                # 锁屏/注销/进程不可读：这一整段都不是真实活动，
+                # 计入空闲后结束会话，且不创建空进程名会话
+                if self._current_session:
+                    self._current_session.idle_seconds += max(0.0, duration)
+                self._end_current_session("window_invalid")
+                return
+
             # 结束旧会话
             self._end_current_session("window_switch")
 
@@ -181,6 +189,15 @@ class SessionManager:
 
     def _start_new_session(self, ctx: WindowContext):
         """创建新会话"""
+        # 空进程名（锁屏/注销/进程读取失败）不建会话，否则会记出虚假活跃时长
+        if not ctx or not (ctx.process_name or "").strip():
+            return
+
+        # 系统界面与应用自身不建会话：lockapp.exe 曾记出 392512 秒虚假活跃
+        from src.processor.system_processes import ALL_SKIP_PROCESSES
+        if ctx.process_name.lower() in ALL_SKIP_PROCESSES:
+            return
+
         # 对应用进行自动分类
         category, icon = self._classify(ctx.process_name, ctx.window_title)
         self._current_session = Session(
@@ -206,8 +223,9 @@ class SessionManager:
 
         self._current_session.end_time = time.time()
 
-        # 只有有实质内容的会话才持久化
-        if self._current_session.has_content or self._current_session.duration >= 5:
+        # 只有有实质内容的会话才持久化；空进程名会话一律不入库
+        has_process = bool((self._current_session.process_name or "").strip())
+        if has_process and (self._current_session.has_content or self._current_session.duration >= 5):
             try:
                 self._on_session_end(self._current_session)
             except Exception:

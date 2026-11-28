@@ -15,6 +15,32 @@ logger = logging.getLogger(__name__)
 # 预置分类规则：按优先级排序，先匹配先返回
 DEFAULT_RULES: list[dict] = [
     {
+        "category": "工程设计",
+        "icon": "📐",
+        "patterns": {
+            "process": [
+                r"(?i)(zwcad|autocad|acad|gstarcad|creo|xtop|proe|pro_engineer|solidworks|catia|revit|inventor|fusion360|rhino|sketchup)",
+                r"(?i)(^nx\b|ugnx|nx\d|microstation)",
+            ],
+            "title": [
+                r"(?i)(creo parametric|autocad|中望cad|solidworks|catia|revit|inventor|fusion 360|rhino|sketchup)",
+                r"(?i)(\.dwg|\.dxf|\.step|\.stp|\.igs|\.iges|\.prt|\.asm|\.sldprt|\.sldasm|\.ipt|\.rvt)",
+            ],
+        },
+    },
+    {
+        "category": "业务/工作平台",
+        "icon": "📊",
+        "patterns": {
+            "process": [
+                r"(?i)(voc-platform)",
+            ],
+            "title": [
+                r"(?i)(voc 痛点挖掘平台|痛点挖掘平台)",
+            ],
+        },
+    },
+    {
         "category": "开发工具",
         "icon": "💻",
         "patterns": {
@@ -25,6 +51,8 @@ DEFAULT_RULES: list[dict] = [
                 r"(?i)(docker|kitematic|podman)",
                 r"(?i)(postman|insomnia|fiddler|charles|wireshark)",
                 r"(?i)(navicat|dbeaver|heidisql|tableplus|mysql|pgadmin|mongo|redis)",
+                r"(?i)(zcode|trae|antigravity|arduino|codex|devin)",
+                r"(?i)(cc-switch|ccswitch)",
             ],
             "title": [
                 r"(?i)(\.py|\.js|\.ts|\.tsx|\.jsx|\.go|\.rs|\.java|\.cpp|\.c|\.h|\.rb|\.php|\.vue|\.svelte)",
@@ -41,6 +69,7 @@ DEFAULT_RULES: list[dict] = [
             "process": [
                 r"(?i)(chrome|firefox|msedge|safari|opera|brave|vivaldi|arc|chromium)",
                 r"(?i)(maxthon|360se|360chrome|qqbrowser|ubrowser|liebao)",
+                r"(?i)(tabbit|quark)",
             ],
             "title": [
                 r"(?i)(google|baidu|bing|duckduckgo|yahoo search)",
@@ -53,8 +82,8 @@ DEFAULT_RULES: list[dict] = [
         "icon": "💬",
         "patterns": {
             "process": [
-                r"(?i)(wechat|weixin|qq|tim|dingtalk|lark|feishu|teams|slack|discord|telegram|skype|zoom|webex|tencent_meeting|wemeet)",
-                r"(?i)(whatsapp|signal|line|messenger|outlook|foxmail|网易邮箱)",
+                r"(?i)(wechat|weixin|qq(?![a-z])|tim|dingtalk|lark|feishu|teams|slack|discord|telegram|skype|zoom|webex|tencent_meeting|wemeet)",
+                r"(?i)(whatsapp|signal|line|messenger|outlook|foxmail|alimail|网易邮箱)",
             ],
             "title": [
                 r"(?i)(微信|qq|钉钉|飞书|teams|slack|discord|telegram|zoom|腾讯会议)",
@@ -70,6 +99,7 @@ DEFAULT_RULES: list[dict] = [
                 r"(?i)(winword|excel|powerpnt|outlook|onenote|wps|et|wpp|typora|obsidian|notion|evernote|印象笔记)",
                 r"(?i)(acrobat|foxit|sumatrapdf|pdfxchange|cajviewer)",
                 r"(?i)(visio|project|microsoft teams|mindmaster|xmind|freeplane)",
+                r"(?i)(qqex|photolaunch|wpspdf|sogoupdf|notepad|wordpad|photos|msdialapp)",
             ],
             "title": [
                 r"(?i)(\.docx?|\.xlsx?|\.pptx?|\.pdf|\.odt|\.ods|\.odp)",
@@ -84,6 +114,7 @@ DEFAULT_RULES: list[dict] = [
             "process": [
                 r"(?i)(photoshop|illustrator|indesign|premiere|afterfx|lightroom|gimp|inkscape|krita|blender|cinema4d|3dsmax|maya|figma|sketch|framer|zeplin)",
                 r"(?i)(davinci|resolve|obs|streamlabs|audacity|flstudio|ableton|cubase)",
+                r"(?i)(shotcut|capcut|剪映)",
             ],
             "title": [
                 r"(?i)(photoshop|illustrator|premiere|after effects|figma|sketch|blender)",
@@ -99,6 +130,7 @@ DEFAULT_RULES: list[dict] = [
                 r"(?i)(steam|epicgames|battle\.net|riotclient|origin|ubisoft|gog|wechatgame)",
                 r"(?i)(bilibili|douyin|tiktok|kugou|netease_cloudmusic|qqmusic|spotify|netflix|youtube|mango_tv|iqiyi|youku|tencent_video)",
                 r"(?i)(minecraft|csgo|dota2|league|valorant|genshin|starcraft|overwatch|wow|diablo)",
+                r"(?i)(qqplayer|wmplayer|potplayer|vlc|musicapp)",
             ],
             "title": [
                 r"(?i)(b站|bilibili|抖音|tiktok|youtube|netflix|spotify|网易云|酷狗|腾讯视频|爱奇艺|优酷|芒果)",
@@ -115,6 +147,7 @@ DEFAULT_RULES: list[dict] = [
                 r"(?i)(everything|listary|wox|powertoys|autoruns|procmon|procexp|ccleaner|geekuninstaller)",
                 r"(?i)(7z|winrar|bandizip|haozip|peazip)",
                 r"(?i)(rclone|filezilla|winscp|cyberduck)",
+                r"(?i)(screentool|gameviewer|nvcplui|sgmyinput|sogousmartassistant)",
             ],
             "title": [
                 r"(?i)(文件资源管理器|任务管理器|注册表|控制面板|设置|systemsettings)",
@@ -141,6 +174,7 @@ DEFAULT_RULES: list[dict] = [
         "patterns": {
             "process": [
                 r"(?i)(chatgpt|claude|cursor|copilot|tabnine|kite|codeium|continue|ollama|lmstudio)",
+                r"(?i)(assistprocess|qianwen|doubao|yuanbao|cherry|deepseek|workbuddy|gemini)",
             ],
             "title": [
                 r"(?i)(chatgpt|claude|ai|gpt|copilot|cursor|ollama|huggingface|midjourney|stable diffusion)",
@@ -158,12 +192,36 @@ class AppClassifier:
     """
 
     def __init__(self, custom_rules: list[dict] | None = None):
+        self._settings = None
+        self._config_path = None
+        self._config_mtime = None
+        # 显式传参时保持旧行为（不读取配置、不热重载）
+        self._explicit_rules = custom_rules is not None
+
+        if custom_rules is None:
+            try:
+                from ..config.settings import Settings
+                self._settings = Settings.get_instance()
+                self._config_path = self._settings.config_path
+                custom_rules = self._settings.get("classification.custom_rules", []) or []
+            except Exception:
+                logger.debug("未能从配置读取自定义分类规则，使用内置规则", exc_info=True)
+                custom_rules = []
+
+        self._rebuild(custom_rules)
+        if self._config_path:
+            try:
+                self._config_mtime = self._config_path.stat().st_mtime_ns
+            except OSError:
+                pass
+
+    def _rebuild(self, custom_rules: list[dict] | None) -> None:
+        """重建规则并预编译正则"""
         self._rules = list(DEFAULT_RULES)
         if custom_rules:
             # 自定义规则插入到最前面（优先级最高）
-            self._rules = custom_rules + self._rules
+            self._rules = list(custom_rules) + self._rules
 
-        # 预编译正则
         self._compiled: list[dict] = []
         for rule in self._rules:
             compiled_patterns = {}
@@ -180,6 +238,25 @@ class AppClassifier:
 
         logger.info("AppClassifier 初始化完成，规则数: %d", len(self._compiled))
 
+    def _maybe_reload(self) -> None:
+        """配置文件变化时自动重建规则（改完 config.yaml 立即生效）"""
+        if self._explicit_rules or self._settings is None or self._config_path is None:
+            return
+        try:
+            mtime = self._config_path.stat().st_mtime_ns
+        except OSError:
+            return
+        if mtime == self._config_mtime:
+            return
+        self._config_mtime = mtime
+        try:
+            self._settings.reload()
+            rules = self._settings.get("classification.custom_rules", []) or []
+            self._rebuild(rules)
+            logger.info("分类规则已热更新（自定义 %d 条）", len(rules))
+        except Exception:
+            logger.warning("分类规则热更新失败", exc_info=True)
+
     def classify(self, process_name: str, window_title: str = "") -> tuple[str, str]:
         """分类应用
 
@@ -190,6 +267,7 @@ class AppClassifier:
         Returns:
             (category, icon) 分类名和图标 emoji
         """
+        self._maybe_reload()
         process_name = process_name or ""
         window_title = window_title or ""
 
@@ -208,6 +286,7 @@ class AppClassifier:
 
     def get_all_categories(self) -> list[dict]:
         """获取所有预置分类列表"""
+        self._maybe_reload()
         seen = set()
         result = []
         for rule in self._rules:

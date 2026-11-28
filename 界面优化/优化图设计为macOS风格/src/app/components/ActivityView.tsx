@@ -238,7 +238,7 @@ export function ActivityView({
                     {r.date}
                   </button>
                   <span>
-                    {r.process_name || "未知"} · {r.source === "clipboard" ? "剪贴板" : "输入"}
+                    {r.icon ? `${r.icon} ` : ""}{r.category || r.process_name || "未知应用"} · {r.source === "clipboard" ? "剪贴板" : "输入"}
                   </span>
                 </div>
                 <p className="text-[12px] mt-1 text-[var(--wt-text)] line-clamp-2 break-all">
@@ -270,7 +270,7 @@ export function ActivityView({
               <button onClick={() => openDetail(s.id)} className="w-full flex items-center justify-between p-3 text-left hover:bg-black/[0.02]">
                 <div className="min-w-0">
                   <p className="text-[12px] font-medium text-[var(--wt-text)] truncate flex items-center gap-1.5">
-                    {s.process_name || "未知应用"}
+                    {s.icon ? `${s.icon} ` : ""}{s.category || s.process_name || "未知应用"}
                     {s.segment_count != null && s.segment_count > 0 && (
                       <span className="inline-block text-[9px] bg-[var(--wt-accent)] text-white px-1.5 py-0.5 rounded-full leading-none">
                         {s.segment_count} 条输入
@@ -278,6 +278,9 @@ export function ActivityView({
                     )}
                   </p>
                   <p className="text-[10px] text-[var(--wt-text-muted)] truncate">{s.window_title || "（无窗口标题）"}</p>
+                  {s.process_name && s.category && (
+                    <p className="text-[9px] text-[var(--wt-text-faint)] truncate">{s.process_name}</p>
+                  )}
                 </div>
                 <div className="text-right shrink-0 ml-2">
                   <p className="text-[11px] font-medium text-[var(--wt-text)]">{fmtDuration(s.active_seconds)}</p>

@@ -1,7 +1,74 @@
-在 Windows 11 中，如果“设置”或“任务管理器”的启动项列表里找不到该应用，通常是因为该软件没有向系统注册启动任务。遇到这种情况，最稳妥且有效的方法是手动将应用的快捷方式放入系统的“启动文件夹”中。
-以下是具体的操作步骤：
-方法一：通过“启动文件夹”添加（推荐）
-打开应用列表窗口：按下快捷键 Win + R 打开“运行”对话框，输入 shell:appsfolder 并回车。此时会打开一个包含电脑上所有已安装应用程序的文件夹。
-打开启动文件夹：再次按下 Win + R，输入 shell:startup 并回车。这会打开当前用户的专属启动文件夹。
-创建快捷方式：将第一步中找到的目标应用程序，直接拖放（或按住 Ctrl 键拖动）到第二步打开的启动文件夹中。
-这样，只要该快捷方式存在于启动文件夹内，下次开机时系统就会自动运行该程序。
+职迹 WorkTrace · 开机自启动与日志位置说明
+最后更新：2026-11-16
+
+════════════════════════════════════════
+一、当前生效的自启动方案（注册表 Run 项）
+════════════════════════════════════════
+
+位置：HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+名称：WorkTrace
+值：  "D:\AI 学习\AI coding\职迹\dist\WorkTrace.exe"
+
+效果：登录后随系统自动启动（未加延迟，约与其它登录项同时启动）。
+可见性：任务管理器 → 启动 应用列表里能看到「WorkTrace」，可开关。
+
+查看当前值：
+    Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name WorkTrace
+
+手动写入 / 更新路径（重装或移动目录后必须更新）：
+    Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" `
+      -Name WorkTrace -Value '"D:\AI 学习\AI coding\职迹\dist\WorkTrace.exe"'
+
+撤销自启动：
+    Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name WorkTrace
+
+════════════════════════════════════════
+二、为什么没用「启动文件夹」或「计划任务」
+════════════════════════════════════════
+
+1. 启动文件夹里直接放 exe（2026-11-02 那次实验）会出事：
+   WorkTrace 的数据根目录由 exe 所在位置推导（见 src/main.py: get_app_root）。
+   exe 一旦位于 Startup 目录，程序就会把 data/ config/ 建在 Startup 里，
+   与项目根的数据分叉，最后只能手工合并。所以启动文件夹只能放「快捷方式」，
+   不能放 exe 本体。
+
+2. 计划任务（本机实测被拦）：
+   用 Register-ScheduledTask / 任务XML 注册指向 WorkTrace.exe 的任务，
+   一律返回 0x80004005「未指定的错误」。对照实验：
+     · notepad.exe / python.exe / msedge.exe → 注册成功
+     · WorkTrace.exe（含纯 ASCII 路径副本、改名副本）→ 全部失败
+   即与中文路径、工作目录无关，是「未签名 exe」被安全策略（Defender / ASR
+   一类的持久化防护）拦下。以管理员身份或许可绕过，但需要 UAC 授权。
+
+3. 结论：注册表 Run 项是同等效果、无需提权、随时可撤销的方式，故采用。
+
+════════════════════════════════════════
+三、日志统一位置（所有日志都在这里）
+════════════════════════════════════════
+
+D:\AI 学习\AI coding\职迹\logs\
+    工作日志与报告（*.md）      logs\daily\
+    历史日志归档                logs\archive\
+    当前运行日志                logs\worktrace.log
+
+运行日志已改为轮转：单文件 5MB，最多保留 5 个历史文件
+（worktrace.log.1 ~ .5），不会再无限膨胀。
+
+注意：每天的 Markdown 工作日志由 config.yaml 的
+storage.markdown_export_dir 决定，当前值为 ./logs/daily。
+从旧版升级时 data/logs/*.md 需手工搬到 logs/daily（2026-11-16 已完成）。
+
+════════════════════════════════════════
+四、附：应用内修改快捷键与暂停
+════════════════════════════════════════
+
+Ctrl+Alt+P  暂停 / 恢复采集
+Ctrl+Alt+R  导出今日日志
+Ctrl+Alt+N  隐私模式（30 分钟）
+Ctrl+Alt+I  速记
+
+（2026-11-16 修复：此前快捷键在打包版一律注册失败，报
+ TypeError: this function takes 6 arguments (7 given)。
+ 原因是 ctypes 里 user32.ToUnicodeEx 的签名被其它模块覆盖成 6 参数，
+ 与管理员权限无关。修复方式见 src/ui/hotkey_manager.py
+ 的 _fix_to_unicode_ex_signature()。）

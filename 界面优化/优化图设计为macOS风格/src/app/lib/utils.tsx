@@ -1,9 +1,9 @@
 import React from "react";
-import { LayoutDashboard, StickyNote, FileText, BarChart3, Activity, CheckSquare, Settings, Info } from "lucide-react";
+import { LayoutDashboard, StickyNote, FileText, BarChart3, Activity, CheckSquare, Settings, Info, Images } from "lucide-react";
 import type { ReportType } from "@/lib/pywebview";
 
 // ==================== 视图键 ====================
-export type ViewKey = "dashboard" | "quicknote" | "report" | "stats" | "activity" | "todo" | "settings" | "about";
+export type ViewKey = "dashboard" | "quicknote" | "report" | "stats" | "activity" | "screenshots" | "todo" | "settings" | "about";
 
 // 导航分组结构
 export interface NavGroup {
@@ -25,6 +25,7 @@ export const navGroups: NavGroup[] = [
       { key: "report", icon: FileText, label: "报告" },
       { key: "stats", icon: BarChart3, label: "统计" },
       { key: "activity", icon: Activity, label: "活动" },
+      { key: "screenshots", icon: Images, label: "截图回看" },
       { key: "todo", icon: CheckSquare, label: "待办" },
     ],
   },

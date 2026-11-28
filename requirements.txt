@@ -27,6 +27,15 @@ pydantic>=2.5.0            # 数据模型验证
 # ===== 导出 =====
 markdown>=3.5             # 报告 Markdown→HTML 渲染（单文件导出，tables/fenced_code 扩展）
 
+# ===== 可选：截图 OCR 增强（不装也能用，截图/变化检测/CAD 概要照常工作） =====
+# 为保证冻结 exe 也能加载，请把这些包装到项目根 vendor/：
+#   pip install --target vendor "onnxruntime==1.20.1" "numpy==2.2.6" "rapidocr_onnxruntime==1.2.3"
+# ⚠️ 版本已验证：onnxruntime 1.32.0 / numpy 2.5.4 在本机 Python 3.13 下加载 .pyd 会崩溃，
+#    故锁定 1.20.1 / 2.2.6（详见 README「可选：启用本地 OCR」）。
+# onnxruntime>=1.7,<1.21
+# numpy>=2.0,<2.3
+# rapidocr_onnxruntime>=1.2.3
+
 # ===== 开发依赖 =====
 pytest>=8.0.0              # 单元测试
 pytest-asyncio>=0.23.0     # 异步测试支持

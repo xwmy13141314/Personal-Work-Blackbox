@@ -52,8 +52,8 @@ class TestDiffIncrement:
         assert diff_increment("有内容", "") == ""
 
     def test_middle_modification(self):
-        """中间插入：取最长公共前缀之后的部分"""
-        assert diff_increment("请查看图内容", "请查看图片内容") == "片内容"
+        """中间插入：只取真正插入的字，不把后面的旧文本算进来"""
+        assert diff_increment("请查看图内容", "请查看图片内容") == "片"
 
     def test_full_replacement(self):
         """完全替换：无公共前缀"""
@@ -394,7 +394,7 @@ class TestWpsComCapture:
 
     def test_diff_increment_middle_change(self):
         from src.collector.wps_com import WpsComCapture
-        assert WpsComCapture._diff_increment("项目评估", "项目外观评估") == "外观评估"
+        assert WpsComCapture._diff_increment("项目评估", "项目外观评估") == "外观"
 
     def test_no_snapshot_returns_keyboard(self):
         from src.collector.wps_com import WpsComCapture

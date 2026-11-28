@@ -1,23 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { BarChart3 } from "lucide-react";
 import { fmtDuration, Empty } from "@/app/lib/utils";
-import type { BlackboxApi, AppStats } from "@/lib/pywebview";
+import type { BlackboxApi, AppStats, CategoryStats } from "@/lib/pywebview";
 
 // ==================== 统计视图 ====================
 
+type Mode = "category" | "app";
+
 export function StatsView({ api, date }: { api: BlackboxApi | null; date: string }) {
   const [rangeType, setRangeType] = useState<"today" | "week" | "month">("today");
-  const [data, setData] = useState<AppStats | null>(null);
+  const [mode, setMode] = useState<Mode>("category");
+  const [data, setData] = useState<AppStats | CategoryStats | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!api || !date) return;
     setLoading(true);
-    api.get_app_stats(rangeType, date).then((d) => {
+    const req = mode === "category"
+      ? api.get_category_stats(rangeType, date)
+      : api.get_app_stats(rangeType, date);
+    req.then((d) => {
       setData(d);
       setLoading(false);
     });
-  }, [api, date, rangeType]);
+  }, [api, date, rangeType, mode]);
 
   const maxActive = data && data.items.length ? Math.max(...data.items.map((i) => i.active_seconds), 1) : 1;
 
@@ -38,6 +44,19 @@ export function StatsView({ api, date }: { api: BlackboxApi | null; date: string
             </button>
           ))}
         </div>
+        <div className="flex gap-1 bg-black/[0.06] rounded-full p-0.5">
+          {(["category", "app"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`px-3 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                mode === m ? "bg-[var(--wt-accent)] text-white shadow-sm" : "text-[var(--wt-text-secondary)] hover:bg-black/[0.06]"
+              }`}
+            >
+              {m === "category" ? "按分类" : "按应用"}
+            </button>
+          ))}
+        </div>
       </div>
       {data && (
         <p className="text-[11px] text-[var(--wt-text-muted)]">
@@ -49,10 +68,15 @@ export function StatsView({ api, date }: { api: BlackboxApi | null; date: string
         {loading ? (
           <p className="text-[12px] text-[var(--wt-text-muted)] py-8 text-center">加载中...</p>
         ) : data && data.items.length ? (
-          data.items.map((it, i) => (
+          data.items.map((it, i) => {
+            const cat = mode === "category" ? (it as { category?: string; icon?: string }) : null;
+            const label = cat
+              ? `${cat.icon || "📦"}  ${cat.category || "其他"}`
+              : (it as { process_name?: string }).process_name || "未知应用";
+            return (
             <div key={i}>
               <div className="flex justify-between items-center text-[11px]">
-                <span className="font-medium text-[var(--wt-text)] truncate">{it.process_name || "未知应用"}</span>
+                <span className="font-medium text-[var(--wt-text)] truncate">{label}</span>
                 <span className="text-[var(--wt-text-tertiary)] shrink-0 ml-2">
                   {fmtDuration(it.active_seconds)} · {it.session_count} 次
                 </span>
@@ -64,7 +88,8 @@ export function StatsView({ api, date }: { api: BlackboxApi | null; date: string
                 />
               </div>
             </div>
-          ))
+            );
+          })
         ) : (
           <Empty icon={BarChart3} text="该区间暂无使用数据" />
         )}

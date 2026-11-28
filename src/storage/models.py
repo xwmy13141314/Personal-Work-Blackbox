@@ -59,6 +59,20 @@ class ClipboardRecordModel:
 
 
 @dataclass
+class OcrRecordModel:
+    """截图 OCR 记录（2026-11-28 新增）"""
+    id: Optional[int] = None
+    timestamp: str = ""
+    image_path: str = ""
+    process_name: str = ""
+    window_title: str = ""
+    content: str = ""
+    is_cad: bool = False
+    summary: str = ""
+    is_filtered: bool = False
+
+
+@dataclass
 class DailyReportRecord:
     """AI 日报记录"""
     id: Optional[int] = None

@@ -124,6 +124,7 @@ class BlackboxEngine:
         self._keyboard_hook: KeyboardHook | None = None
         self._clipboard_monitor: ClipboardMonitor | None = None
         self._idle_detector: IdleDetector | None = None
+        self._screenshot = None  # 截图采集（2026-11-28，start() 时创建）
 
         # 状态
         self._running = False
@@ -269,6 +270,33 @@ class BlackboxEngine:
         )
         self._idle_detector.start()
 
+        # 启动活动窗口截图采集（独立线程；隐私模式/黑名单时自动跳过）
+        if self._settings.get("screenshot.enabled", False):
+            try:
+                from src.collector.screenshot_capture import ScreenshotCapture
+                from src.ai.vision_summary import VisionSummary
+
+                vision = VisionSummary(self._settings)
+
+                def _cad_summary(image, text):
+                    return vision.summarize(image, text)
+
+                self._screenshot = ScreenshotCapture(
+                    settings=self._settings,
+                    db=self._db,
+                    get_context=lambda: getattr(
+                        self._window_tracker, "current_context", None
+                    ),
+                    should_capture=self._screenshot_should_capture,
+                    on_summary=_cad_summary if vision.available() else None,
+                )
+                self._screenshot.start()
+                logger.info("截图采集已启用（全局 %s 分钟 / CAD %s 分钟）",
+                            self._settings.get("screenshot.interval_minutes", 30),
+                            self._settings.get("screenshot.cad_interval_minutes", 10))
+            except Exception:
+                logger.warning("截图采集初始化失败（可选功能，已跳过）", exc_info=True)
+
         # 启动超时检查循环
         self._timeout_thread()
 
@@ -286,6 +314,8 @@ class BlackboxEngine:
 
         # 按逆序停止各组件（键盘钩子不停止，只设暂停标志）
         self._keyboard_paused = True
+        if self._screenshot:
+            self._screenshot.stop()
         if self._uia_capture:
             self._uia_capture.stop()
         if self._idle_detector:
@@ -582,8 +612,8 @@ class BlackboxEngine:
             logger.info("无未完成待办，跳过推进建议生成")
             return {"ok": True, "generated": 0}
 
-        # 当日活动摘要（与日报同源）
-        app_stats = self._db.query_app_usage_stats(target_date)
+        # 当日活动摘要（与日报同源，用中文分类）
+        app_stats = self._db.query_category_stats(date=target_date)
         try:
             advices = self._todo_extractor.advise_sync(active, app_stats)
         except Exception:
@@ -800,6 +830,18 @@ class BlackboxEngine:
                 return False
         return True
 
+    def _screenshot_should_capture(self) -> bool:
+        """截图前置检查：复用采集暂停/隐私模式/应用黑名单三重门控"""
+        if not self._running or self._keyboard_paused:
+            return False
+        return self._uia_should_capture()
+
+    def capture_screenshot_now(self) -> bool:
+        """供界面/API 调用的立即截图（仍遵守隐私门控）"""
+        if not self._screenshot:
+            return False
+        return self._screenshot.capture_now() is not None
+
     def _on_ime_text_captured(self, text: str):
         """IME 上屏文本捕获回调 → 触发 UIA 立即快照（输入框内已是转换后汉字）"""
         if self._uia_capture:
@@ -879,8 +921,15 @@ class BlackboxEngine:
         if self._uia_capture:
             enhanced = self._uia_capture.get_typed_text(text)
             if enhanced and enhanced != text:
-                logger.info("UIA 增强替换提交文本: %r → %r", text[:40], enhanced[:40])
-                text = enhanced
+                # 二次防呆：UIA 差分异常膨胀时宁可保留键盘原文，
+                # 避免把编辑框里的整段旧文字写进刚敲的这一条记录。
+                if len(enhanced) <= max(120, len(text) * 6 + 30):
+                    logger.info("UIA 增强替换提交文本: %r → %r", text[:40], enhanced[:40])
+                    text = enhanced
+                else:
+                    logger.warning(
+                        "UIA 增强结果过长已忽略（%d → %d 字）", len(text), len(enhanced)
+                    )
 
         # 隐私过滤
         context = ""
@@ -1023,17 +1072,94 @@ class BlackboxEngine:
         t.start()
 
 
+def get_log_dir() -> Path:
+    """统一日志根目录（所有日志都在这里，便于查找）
+
+    布局：
+        logs/worktrace.log   运行日志（带轮转，5MB × 5）
+        logs/daily/          工作日志与报告导出（*.md）
+        logs/archive/        历史日志归档
+    """
+    log_dir = get_app_root() / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    return log_dir
+
+
+# 单实例互斥量句柄（必须常驻引用，否则句柄被回收、互斥量随之失效）
+_SINGLE_INSTANCE_HANDLE = None
+
+
+def acquire_single_instance() -> bool:
+    """单实例守卫：返回 False 表示已有实例在跑，本进程应立即退出。
+
+    背景：配置了开机自启后，用户再手动双击一次就会出现两套键盘钩子、
+    两个进程争抢同一个 SQLite（WAL 锁冲突）与同一个日志文件。
+    注意：UIA 采集子进程（--uia-worker）走的是 __main__ 里更靠前的分支，
+    不会经过这里，所以子进程不受影响。
+    """
+    global _SINGLE_INSTANCE_HANDLE
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+        kernel32.CreateMutexW.argtypes = [wintypes.LPCVOID, wintypes.BOOL, wintypes.LPCWSTR]
+
+        # Local\ = 当前登录会话级，正好覆盖「开机自启 + 手动双击」
+        handle = kernel32.CreateMutexW(None, False, "Local\\WorkTrace_SingleInstance")
+        if not handle:
+            # 创建失败（极端权限场景）→ 放行，宁可双开也不让程序起不来
+            return True
+
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            _activate_existing_window()
+            return False
+
+        _SINGLE_INSTANCE_HANDLE = handle  # 持有到进程退出
+        return True
+    except Exception:
+        return True
+
+
+def _activate_existing_window():
+    """把已在运行实例的主窗口唤到前台（尽力而为，失败静默）"""
+    try:
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        hwnd = user32.FindWindowW(None, "职迹 WorkTrace")
+        if hwnd:
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE：从最小化恢复
+            user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+
 def setup_logging(level: str = "INFO"):
-    """配置日志"""
-    log_path = get_app_root() / "blackbox.log"
+    """配置日志（统一写入 logs/worktrace.log，带轮转防止无限增长）"""
+    from logging.handlers import RotatingFileHandler
+
+    log_path = get_log_dir() / "worktrace.log"
+    fmt = logging.Formatter(
+        "%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+
+    file_handler = RotatingFileHandler(
+        str(log_path),
+        maxBytes=5 * 1024 * 1024,  # 5MB
+        backupCount=5,             # 最多保留 5 个历史文件
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(fmt)
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(fmt)
+
     logging.basicConfig(
         level=getattr(logging, level.upper()),
-        format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
-        datefmt="%H:%M:%S",
-        handlers=[
-            logging.StreamHandler(sys.stdout),
-            logging.FileHandler(str(log_path), encoding="utf-8"),
-        ],
+        handlers=[console_handler, file_handler],
     )
 
 
@@ -1189,6 +1315,11 @@ if __name__ == "__main__":
     # 这样开发和打包版共用同一个 data/ 目录
     if getattr(sys, 'frozen', False):
         os.chdir(Path(sys.executable).parent.parent)
+
+    # 单实例守卫：必须放在 --uia-worker 分支之后（子进程不该被拦），
+    # 放在这里则早于任何 GUI / 引擎 / 数据库初始化
+    if not acquire_single_instance():
+        sys.exit(0)
 
     if "--no-tray" in sys.argv:
         main()

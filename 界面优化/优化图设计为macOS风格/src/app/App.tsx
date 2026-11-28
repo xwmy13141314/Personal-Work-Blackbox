@@ -54,6 +54,7 @@ import {
 import { Sidebar } from "@/app/components/Sidebar";
 import { StatsView } from "@/app/components/StatsView";
 import { ActivityView } from "@/app/components/ActivityView";
+import { ScreenshotsView } from "@/app/components/ScreenshotsView";
 import { SettingsView } from "@/app/components/SettingsView";
 import { AboutView } from "@/app/components/AboutView";
 import { TodoView } from "@/app/components/TodoView";
@@ -617,6 +618,7 @@ export default function App() {
               }}
             />
           )}
+          {view === "screenshots" && <ScreenshotsView api={api} date={selectedDate || status?.today || ""} />}
           {view === "todo" && (
             <TodoView
               api={api}

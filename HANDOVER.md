@@ -3,16 +3,18 @@
 > 新会话第一步：读本文件。当前快照，每次收尾覆盖更新，不堆历史。
 
 ## 1. 项目是什么
-职迹 WorkTrace：纯本地、隐私优先的个人 AI 工作日志工具。三层采集（键盘含中文 IME + 窗口切换 + 剪贴板）→ 隐私过滤 → LLM 日报/周报/月报 + 待办闭环 + 报告可视化 + 导出 + 拼音智能识别 + UIA/COM 真实上屏文本采集。工作目录（唯一主线）：`E:\工作\AI CLOUDE\职迹\轻量化键盘记录工具\`（git 仓库；`.git` 在此，父级 `职迹\` 不是 git 仓库，环境检测报「非 git」时勿被误导）。
+职迹 WorkTrace：纯本地、隐私优先的个人 AI 工作日志工具。三层采集（键盘含中文 IME + 窗口切换 + 剪贴板）+ 活动窗口截图 → 隐私过滤 → LLM 日报/周报/月报 + 待办闭环 + 报告可视化 + 导出 + 拼音智能识别 + UIA/COM 真实上屏文本 + 本地 OCR/CAD 视觉概要。仓库根（唯一主线）：**`D:\AI 学习\AI coding\职迹\`**（GitHub main + 完整历史）。旧的 `E:\工作\AI CLOUDE\职迹\轻量化键盘记录工具\` 已废弃。
 
 ## 2. 当前任务
-**v5.4.0 已完成并推送 GitHub（2026-09-23）**：把一条并行开发线（v4.3.1 基线上未提交的本地 v4.5.0「洞察速记」）收编进 v5.3.0 主线——速记标签化（tags + 标签云 + 精确筛选）+ 洞察收件箱双写 + Ctrl+Alt+I + Web UI 模式补齐全局快捷键；并修复上游仓库缺陷（拼音 HMM/DAG 词典被 `.gitignore` 的 `data/` 规则误排除，已补回 6 个词典文件 5.9MB）。
+**v5.5.3（2026-11-28，本地改动 + 文档同步，待推送）**：解决 OCR 遗留项——半安装 onnxruntime + 新版本 `.pyd` 访问冲突的根因定位，锁定 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3` 装入项目根 `vendor/`（gitignored，不上传），修复冻结 exe 的 vendor 路径解析，端到端验证 56 行中文 OCR；文档全面同步（CHANGELOG/README/PRD/使用说明/HANDOVER）。
 
-**工作区变更（重要）**：本次起仓库根改为 **`D:\AI 学习\AI coding\职迹\`**（GitHub main + 完整历史），`dist/`、`data/`、`web_frontend/`、`_local_source_backup_*/`、`.workbuddy/` 均 gitignored。旧的 `E:\工作\AI CLOUDE\职迹\轻量化键盘记录工具\` 为历史工作目录。
+**v5.5.0~v5.5.2（2026-11-28，本地改动）**：截图回看 + 变化检测 + 90天/1GB 保留 + CAD 视觉概要；分类补全（工程设计/业务平台，12 类）+ 自定义规则热生效；剪贴板进日报；UIA 乱码/错位修复；碎片会话合并；统计页按中文分类；全链路分类核对 + 空进程名/系统界面虚假活跃治理。日志统一到 `logs/`（运行日志 `worktrace.log` 5MB×5、每日 `logs/daily/`、截图 `logs/screenshots/`）；单实例守卫；开机自启（注册表 Run 项，**会被清理工具周期性删除，需重建**）；打包版全局快捷键 ToUnicodeEx 签名修复。
 
-**历史背景**：v5.3.0 的 `.git` 曾严重损坏（`objects/pack/*.pack` + `refs/` 缺失），v4.4.0~v5.3.0 提交对象永久丢失，最终以一次 `release(v5.3.0)` squash 提交对齐远程 `95d20bee` 后推送。因此 v4.3.2~v5.2.0 无独立提交历史，内容以 CHANGELOG/PRD 为准。
+**重要约定**：`dist/`、`data/`、`logs/`、`backups/`、`web_frontend/`、`config/config.yaml`、`vendor/`、`.workbuddy/`、`_local_source_backup_*/` 全部 gitignored，禁止上传（含个人隐私与第三方二进制）。实际运行的是 `dist/WorkTrace.exe`（v5.5.2；v5.5.3 源码已就绪但暂未重打包，按用户安排先同步文档）。
 
-**并行线遗留说明**：本地 v4.5.0 的独立 `insights` 表、`todo_archiver.py`、前端 `InsightView.tsx` 均为**重复实现，已弃用**（v5.3.0 已分别有 `notes` 速记表、`DataExporter.append_todo_archive`、`QuickNoteView`）。唯一源码副本一度只存在于系统 Temp 目录，已备份至 `_local_source_backup_20260923/`。
+**历史背景**：v5.3.0 的 `.git` 曾严重损坏，v4.4.0~v5.3.0 提交对象永久丢失，最终以一次 `release(v5.3.0)` squash 提交对齐远程 `95d20bee` 后推送。因此 v4.3.2~v5.2.0 无独立提交历史，内容以 CHANGELOG/PRD 为准。
+
+**并行线遗留说明**：本地 v4.5.0 的独立 `insights` 表、`todo_archiver.py`、前端 `InsightView.tsx` 均为**重复实现，已弃用**（v5.3.0 已分别有 `notes` 速记表、`DataExporter.append_todo_archive`、`QuickNoteView`）。源码备份在 `_local_source_backup_20260923/`。
 
 ## 3. 已完成进展
 
@@ -46,21 +48,24 @@
 **更早：v4.4.0 待办删除归档（commit `b26a91a2`，未推送）；v4.3.x 安全加固/看板/换肤（已发 Release）。**
 
 ## 4. 下一步计划
-1. **上传 GitHub**：双击 `git-upload-v5.3.0.bat`（fetch 恢复 → 预览变更 → 提交 `release(v5.3.0)` → push main）
-2. **GUI 实测验证**（沙箱限制数据库写入，需手动）：双击 `启动.bat` → 记事本/浏览器输入中文查上屏文本、WPS 表格查 COM 捕获、活动页「智能识别」+「AI 增强」查 Sparkles 高亮
-3. **【可选】发布 GitHub Release v5.3.0**：`git push --tags` → `gh release create v5.3.0 dist/WorkTrace.exe`（先重新打包）
+1. **推送 v5.5.3 到 GitHub main**（本轮）：确认 `.gitignore` 已排除 data/logs/config.yaml/vendor/backups 后提交；无 tty 推送用 gh credential helper（见 §7）
+2. **【可选】重打包 exe**：源码已就绪（v5.5.3 OCR 修复），下次打包后运行中的 exe 自动具备 OCR；先关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec` → 替换 `dist/WorkTrace.exe` → 重启 + 重建自启 Run 项（若被清）
+3. **【可选】发布 GitHub Release**：`git tag -a v5.5.3 -m "..."` → `git push origin v5.5.3` → `gh release create v5.5.3 dist/WorkTrace.exe`
 4. 待用户试用反馈后定后续方向（见 PRD §2）
 
 ## 5. 关键文件 & 环境
-- 本会话改动：`src/collector/{keyboard_hook.py,uia_worker.py,uia_worker_capture.py,wps_com.py,capture_router.py}`、`src/processor/pinyin_converter.py`、`src/main.py`、`src/ui/web_api.py`、`tests/`、`界面优化/.../src/app/components/{ActivityView,AboutView}.tsx`、`pyproject.toml`、`blackbox.spec`、`requirements.txt`、4 文档 + `.gitignore`
-- 产物：`web_frontend/`（已重建含 5.3.0 + Sparkles）；`dist/WorkTrace.exe`（旧，待重新打包）
-- 技术栈：Python 3.13（ctypes WH_KEYBOARD_LL / pywebview 6.2.1 / UIA 子进程 + WPS COM）+ React18/TS/Tailwind4/Vite6 + SQLite(WAL) + OpenAI 兼容 LLM（默认智谱 GLM）
+- 本轮（v5.5.3）改动：`src/collector/screenshot_capture.py`（vendor 路径用 `settings._app_root`）、`requirements.txt`（OCR 版本锁定注释）、`.gitignore`（+vendor/）、`pyproject.toml`/`src/ui/web_api.py`/`AboutView.tsx`（版本 5.5.3）、CHANGELOG/README/PRD/使用说明/HANDOVER
+- v5.5.0~5.5.2 改动：新增 `src/ai/vision_summary.py`、`src/collector/screenshot_capture.py`、`src/processor/{session_merge.py,system_processes.py}`；前端 `ScreenshotsView.tsx`；改 `database.py`/`app_classifier.py`/`session_manager.py`/各 collector 与 report/markdown 链路
+- 产物：`web_frontend/`（含截图回看页）；`dist/WorkTrace.exe`（v5.5.2，v5.5.3 待打包）；`vendor/`（OCR 依赖，340MB，不入库）
+- 技术栈：Python 3.13（ctypes WH_KEYBOARD_LL / pywebview / UIA 子进程 + WPS COM / RapidOCR 可选）+ React18/TS/Vite + SQLite(WAL) + OpenAI 兼容 LLM（默认智谱 GLM）+ 缓存管理员权限下安装的 onnxruntime 1.20.1
 - 运行：`python -m src.main --gui`；打包：先关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec`；前端：`cd 界面优化/优化图设计为macOS风格 && npm run build:desktop`（→ `web_frontend/`）
-- 数据库（唯一）：`data/blackbox.db`（项目根）
-- 测试：`python -m pytest -q`（**539 passed**，沙箱内加 `-p no:cacheprovider` + `PYTHONDONTWRITEBYTECODE=1`）
+- 数据库（唯一）：`data/blackbox.db`（项目根）；运行日志 `logs/worktrace.log`；截图 `logs/screenshots/`
+- 测试：`python -m pytest -q`（**535 passed**，v5.5.2 基线；沙箱内加 `-p no:cacheprovider` + `PYTHONDONTWRITEBYTECODE=1`）
 
 ## 6. 已知的坑 & 注意事项
-- **git 仓库位置**：`.git` 在 `轻量化键盘记录工具\`；父级非 git 仓库，环境检测误报勿信
+- **OCR 依赖版本（v5.5.3）**：onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下加载 `.pyd` 会 `0xC0000005` 崩溃；必须锁 `1.20.1 / 2.2.6 / rapidocr 1.2.3`，装到 `vendor/`（gitignored）。冻结 exe 里 `__file__` 指向 `_MEI` 临时目录，vendor 路径必须用 `settings._app_root` 解析
+- **开机自启 Run 项会被周期性删**：`HKCU\...\Run\WorkTrace` 约每 1~2 周被清理工具整条删除（11-16 写入、11-23/11-28 两次消失）。重建见 `docs/开机自启动方法.txt`；不要把 exe 本体放进启动文件夹（会双库分叉）
+- **git 仓库位置**：仓库根 = `D:\AI 学习\AI coding\职迹\`，`.git` 在此；旧 `E:\...\轻量化键盘记录工具\` 已废弃
 - **`.git` 仓库损坏状态（2026-09-21 发现）**：`objects/pack/` 只有 `.idx` 无 `.pack`（对象丢失）、`refs/` 缺失（已重建 refs/heads/main → `b26a91a2`）。必须 fetch origin 恢复对象；沙箱禁止写 `.git/objects/pack`，git 写操作只能在非 TRAE 终端
 - **UIA 必须子进程**：主进程 import comtypes 会毁掉 pywebview WebView2 窗口（白屏）；`--uia-worker` 参数须在 GUI 初始化前分流；打包版子进程复用 exe（`WorkTrace.exe --uia-worker`），`_ensure_stdout` 处理 GUI 子系统 stdout=None
 - **WPS 表格走 COM**：et.exe 单元格文本不通过 UIA 暴露；按进程列出多候选 COM 类 + duck typing（ActiveCell=表格 / Selection=文档），不能按进程名判断类型
@@ -76,10 +81,11 @@
 
 ## 7. 如何续上
 1. 读本文件 + `CLAUDE.md`
-2. **当前状态**：**v5.4.0 已推送 GitHub 并发布 Release**（commit `8717680`，含合并并行线 + 词典修复 + 旧库升级搬移）。仓库根 = `D:\AI 学习\AI coding\职迹\`，`.git` 健康、历史完整
-3. 验证路径：启动 `dist\WorkTrace.exe` → 左导航「速记」查标签/标签云/四指标/「洞察收件箱」面板 → Ctrl+Alt+I 呼出速记 → 驾驶舱/报告页「洞察」(AI 周度洞察)
-4. 确认基线：`python -m pytest -q`（应 **539 passed / 0 failed**）
+2. **当前状态**：v5.5.2 已在本地（`dist/WorkTrace.exe` 运行中）；v5.5.3 源码 + 文档已就绪、本轮推送 GitHub main。GitHub main 远端此前停在 v5.4.0（`1c13c07`，ahead 2），本轮把 v5.4.1~v5.5.3 全部推上去
+3. 验证路径：启动 `dist\WorkTrace.exe` → 侧栏「截图回看」查截图/画面文字/CAD 概要 → 「统计」按中文分类 → 报告页「洞察」(AI 周度洞察) → 速记标签与收件箱
+4. 确认基线：`python -m pytest -q`（应 **535 passed / 0 failed**，v5.5.2 基线）
 5. 发版流程：`git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → `gh release create vX.Y.Z dist/WorkTrace.exe --title ... --notes-file ...`（先 `pyinstaller --noconfirm blackbox.spec` 重打包）
-6. 采集链路相关改 `src/collector/` + `src/main.py`；前端拼音/AI 增强改 `ActivityView.tsx`；速记/标签改 `QuickNoteView.tsx` + `src/storage/database.py`；UI 配色只动 `theme.css`
+6. 采集链路相关改 `src/collector/` + `src/main.py`；截图/OCR 改 `screenshot_capture.py` + `vendor/`；分类改 `app_classifier.py` + `config.yaml:classification.custom_rules`；前端改 `界面优化/.../src/app/`；UI 配色只动 `theme.css`
 7. ⚠️ 推送凭据：无 tty 时用 `git -c credential.helper= -c credential.helper="!C:/Users/Gotron/.agent-reach/tools/gh/bin/gh auth git-credential" push origin main`
 8. ⚠️ 数据位置：exe 在项目内 `dist/` 时数据落在**项目根** `data/`；旧的 `dist/dist/` 已停用，别再启动以免「双库」分叉
+9. ⚠️ 隐私红线：提交前务必 `git status --short` 核对，确认无 `data/`/`logs/`/`config/config.yaml`/`vendor/`/`backups/` 及任何真实 API Key

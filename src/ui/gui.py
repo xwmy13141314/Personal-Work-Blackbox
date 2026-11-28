@@ -481,7 +481,7 @@ class BlackboxGUI:
         report_type = self._get_report_type()
         target_date = self._get_selected_date()
         type_name = self._get_report_title(report_type)
-        report_dir = Path(self.engine._settings.markdown_dir) if self.engine else Path("data/logs")
+        report_dir = Path(self.engine._settings.markdown_dir) if self.engine else Path("logs/daily")
 
         if report_type == "daily":
             # 日报：按日期匹配最新的报告文件

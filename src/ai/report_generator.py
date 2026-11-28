@@ -93,10 +93,29 @@ class ReportGenerator:
 
         # 收集数据
         logger.info("正在收集 %s 的活动数据...", target_date)
-        sessions = self._db.query_sessions(date=target_date)
-        app_stats = self._db.query_app_usage_stats(date=target_date)
+        sessions = self._db.query_sessions(date=target_date, limit=3000)
+        # 用中文分类统计喂给 LLM（weixin.exe → 通讯社交），日报里不再出现进程名
+        app_stats = self._db.query_category_stats(date=target_date)
+        # 剪贴板是中文全文最可靠的来源（2026-11-28 接入）
+        query_clipboard = getattr(self._db, "query_clipboard_records_by_date", None)
+        clipboard = query_clipboard(target_date) if callable(query_clipboard) else []
+        if not isinstance(clipboard, list):
+            clipboard = []
+        query_ocr = getattr(self._db, "query_ocr_records_by_date", None)
+        ocr = query_ocr(target_date) if callable(query_ocr) else []
+        if not isinstance(ocr, list):
+            ocr = []
 
-        if not sessions:
+        # 合并碎片会话（展示层，不改库）
+        from src.processor.session_merge import merge_adjacent_sessions
+        try:
+            from src.config.settings import Settings
+            gap = Settings.get_instance().get("collection.session_merge_gap_seconds", 10)
+        except Exception:
+            gap = 10
+        sessions = merge_adjacent_sessions(sessions, gap)
+
+        if not sessions and not clipboard and not ocr:
             logger.warning("日期 %s 无活动数据，跳过日报生成", target_date)
             return None
 
@@ -106,6 +125,8 @@ class ReportGenerator:
             "date": target_date,
             "app_usage_stats": app_stats,
             "sessions": sessions_data,
+            "clipboard_records": clipboard,
+            "ocr_records": ocr,
         }
 
         # 构建 Prompt
@@ -185,7 +206,7 @@ class ReportGenerator:
             return None
 
         # 跨日应用统计
-        app_stats = self._db.query_app_usage_stats_range(period_start, period_end)
+        app_stats = self._db.query_category_stats_range(period_start, period_end)
 
         data = {
             "daily_reports": daily_reports,
@@ -270,7 +291,7 @@ class ReportGenerator:
             return None
 
         # 跨日应用统计
-        app_stats = self._db.query_app_usage_stats_range(period_start, period_end)
+        app_stats = self._db.query_category_stats_range(period_start, period_end)
 
         data = {
             "daily_reports": daily_reports,
@@ -672,12 +693,18 @@ class ReportGenerator:
                 "end_time": s.end_time or "",
                 "process_name": s.process_name,
                 "window_title": s.window_title or "",
+                "category": getattr(s, "category", None) or "其他",
+                "icon": getattr(s, "icon", None) or "📦",
                 "text_segments": [],
                 "clipboard_items": [],
             }
 
-            # 查询文本片段
-            segments = self._db.query_text_segments(s.id)
+            # 查询文本片段（含被合并进来的原始会话）
+            from src.processor.session_merge import source_ids
+            segments: list = []
+            for sid in source_ids(s):
+                segments.extend(self._db.query_text_segments(sid))
+            segments.sort(key=lambda seg: seg.timestamp or "")
             for seg in segments:
                 session_dict["text_segments"].append({
                     "text": seg.raw_text,

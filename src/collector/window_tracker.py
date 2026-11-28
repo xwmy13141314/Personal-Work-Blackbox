@@ -38,7 +38,9 @@ class WindowContext:
 
     @property
     def is_valid(self) -> bool:
-        return self.hwnd != 0
+        # 锁屏/注销时 GetForegroundWindow 返回 0，或拿不到进程名，
+        # 这类上下文不能作为有效会话（否则会记出几个小时的虚假活跃）
+        return self.hwnd != 0 and bool((self.process_name or "").strip())
 
 
 class WindowTracker:

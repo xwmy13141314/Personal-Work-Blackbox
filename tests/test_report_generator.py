@@ -174,7 +174,7 @@ class TestDailyReport:
         await generator.generate_daily_report()
 
         today = datetime.now().strftime("%Y-%m-%d")
-        mock_db.query_sessions.assert_called_with(date=today)
+        mock_db.query_sessions.assert_called_with(date=today, limit=3000)
 
 
 # ==================== 周报生成 ====================

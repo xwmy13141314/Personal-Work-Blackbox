@@ -81,6 +81,8 @@ export interface SessionItem {
   end_time: string | null
   process_name: string
   window_title: string
+  category?: string
+  icon?: string
   active_seconds: number
   idle_seconds: number
   is_filtered: boolean
@@ -94,6 +96,8 @@ export interface SessionDetail {
     end_time: string | null
     process_name: string
     window_title: string
+    category?: string
+    icon?: string
     active_seconds: number
     idle_seconds: number
   }
@@ -115,6 +119,8 @@ export interface SearchResult {
   is_filtered: boolean
   process_name: string
   window_title: string
+  category?: string
+  icon?: string
   date: string
 }
 
@@ -299,6 +305,24 @@ export interface InsightsData {
   cached?: boolean
 }
 
+export interface ScreenshotItem {
+  name: string
+  date: string
+  time: string
+  path: string
+  size: number
+  width?: number
+  height?: number
+  thumb?: string
+  text?: string
+  summary?: string
+  process?: string
+  window?: string
+  category?: string
+  icon?: string
+  isCad?: boolean
+}
+
 export interface BlackboxApi {
   ping(): Promise<{ ready: boolean; version: string }>
   get_status(): Promise<Status>
@@ -316,6 +340,8 @@ export interface BlackboxApi {
   get_api_config(): Promise<ApiConfig>
   open_report_file(report_type: string, date: string): Promise<{ ok: boolean; path?: string; error?: string }>
   open_data_dir(): Promise<{ ok: boolean }>
+  list_screenshots(date?: string): Promise<{ ok: boolean; items: ScreenshotItem[] }>
+  capture_screenshot_now(): Promise<{ ok: boolean; error?: string }>
   export_data: (format: string, data_type: string, date?: string) => Promise<{ ok: boolean; path?: string; filename?: string; error?: string }>
   // 报告导出（html = 单文件；PDF 走前端 window.print，不经此接口）
   export_report: (format: string, report_type: string, date: string) => Promise<{ ok: boolean; path?: string; filename?: string; error?: string }>
@@ -501,6 +527,16 @@ const mockDonutSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewB
 // 浏览器 dev 调试用 mock（pywebview 环境下不使用）
 const mockApi: BlackboxApi = {
   ping: async () => ({ ready: true, version: "mock" }),
+  list_screenshots: async () => ({
+    ok: true,
+    items: [{
+      name: "090000_codeexe.jpg", date: "2026-07-02", time: "090000",
+      path: "", size: 300000, width: 1920, height: 1080, thumb: "",
+      text: "示例 OCR 文字（mock）", summary: "", process: "Code.exe",
+      window: "main.py", category: "开发工具", icon: "💻", isCad: false,
+    }],
+  }),
+  capture_screenshot_now: async () => ({ ok: true }),
   get_status: async () => ({
     is_running: true,
     is_paused: false,
@@ -567,13 +603,16 @@ const mockApi: BlackboxApi = {
     ],
   }),
   get_sessions: async () => [
-    { id: 1, start_time: "2026-07-02T09:00:00", end_time: "2026-07-02T10:30:00", process_name: "Code.exe", window_title: "main.py", active_seconds: 5400, idle_seconds: 300, is_filtered: false },
+    { id: 1, start_time: "2026-07-02T09:00:00", end_time: "2026-07-02T10:30:00", process_name: "Code.exe", window_title: "main.py", category: "开发工具", icon: "💻", active_seconds: 5400, idle_seconds: 300, is_filtered: false, segment_count: 3 },
   ],
   get_session_detail: async () => ({
-    session: { id: 1, start_time: "2026-07-02T09:00:00", end_time: "2026-07-02T10:30:00", process_name: "Code.exe", window_title: "main.py", active_seconds: 5400, idle_seconds: 300 },
+    session: { id: 1, start_time: "2026-07-02T09:00:00", end_time: "2026-07-02T10:30:00", process_name: "Code.exe", window_title: "main.py", category: "开发工具", icon: "💻", active_seconds: 5400, idle_seconds: 300 },
     segments: [{ timestamp: "2026-07-02T09:05:00", raw_text: "示例输入内容（mock）", source: "keyboard", is_filtered: false, char_count: 12 }],
   }),
-  search_text: async (keyword) => ({ keyword, results: [] }),
+  search_text: async (keyword) => ({
+    keyword,
+    results: [{ id: 1, session_id: 1, timestamp: "2026-07-02T09:05:00", text: `示例：${keyword}（mock）`, source: "keyboard", is_filtered: false, process_name: "Code.exe", window_title: "main.py", category: "开发工具", icon: "💻", date: "2026-07-02" }],
+  }),
   get_category_stats: async () => ({
     range: { start: "2026-07-02", end: "2026-07-02", type: "today" },
     total_active: 8700,
@@ -593,6 +632,8 @@ const mockApi: BlackboxApi = {
     { category: "系统工具", icon: "⚙️" },
     { category: "数据库", icon: "🗄️" },
     { category: "AI 工具", icon: "🤖" },
+    { category: "工程设计", icon: "📐" },
+    { category: "业务/工作平台", icon: "📊" },
     { category: "其他", icon: "📦" },
   ],
   convert_pinyin: async (text: string) => ({ original: text, converted: text, has_pinyin: false, changed: false }),

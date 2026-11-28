@@ -30,6 +30,7 @@ from .models import (
     SessionRecord,
     TextSegmentRecord,
     ClipboardRecordModel,
+    OcrRecordModel,
     DailyReportRecord,
     PeriodReportRecord,
     WindowEventRecord,
@@ -39,6 +40,20 @@ from .models import (
 )
 
 logger = logging.getLogger(__name__)
+
+# 有效会话谓词：排除锁屏空进程名、系统界面与应用自身进程。
+# 所有面向用户的统计查询都必须带这个条件，否则历史数据里的虚假活跃
+# （单条 lockapp.exe 曾记 392512 秒）会污染时长与分类统计。
+VALID_SESSION_SQL = (
+    "process_name IS NOT NULL AND TRIM(process_name) <> '' "
+    "AND LOWER(process_name) NOT IN ("
+    "'lockapp.exe','applicationframehost.exe','shellexperiencehost.exe',"
+    "'searchhost.exe','startmenuexperiencehost.exe','credentialuibroker.exe',"
+    "'splwow64.exe','webviewhost.exe','openwith.exe','pickerhost.exe',"
+    "'sogfeedbackhelper.exe','consenthost.exe',"
+    "'worktrace.exe','worktrace1.exe','personalworkblackbox.exe','blackbox.exe'"
+    ")"
+)
 
 # SQL 建表语句
 SCHEMA_SQL = """
@@ -88,6 +103,20 @@ CREATE TABLE IF NOT EXISTS clipboard_records (
     source_window  TEXT,
     is_filtered    INTEGER DEFAULT 0
 );
+
+-- 截图 OCR 记录（2026-11-28 新增）
+CREATE TABLE IF NOT EXISTS ocr_records (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp      TEXT NOT NULL,
+    image_path     TEXT,
+    process_name   TEXT,
+    window_title   TEXT,
+    content        TEXT NOT NULL,
+    is_cad         INTEGER DEFAULT 0,
+    summary        TEXT,
+    is_filtered    INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_ocr_timestamp ON ocr_records(timestamp);
 
 -- AI 日报
 CREATE TABLE IF NOT EXISTS daily_reports (
@@ -615,6 +644,42 @@ class Database:
                 ),
             )
 
+    def insert_ocr_record(self, record: OcrRecordModel):
+        """插入一条截图 OCR 记录"""
+        with self._cursor() as cur:
+            cur.execute(
+                """INSERT INTO ocr_records
+                   (timestamp, image_path, process_name, window_title,
+                    content, is_cad, summary, is_filtered)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    record.timestamp, record.image_path, record.process_name,
+                    record.window_title, record.content, int(record.is_cad),
+                    record.summary, int(record.is_filtered),
+                ),
+            )
+
+    def query_ocr_records_by_date(self, date: str, limit: int = 200) -> list[dict]:
+        """按日期查询截图 OCR 记录（日报用）"""
+        with self._cursor() as cur:
+            cur.execute(
+                """SELECT timestamp, process_name, window_title, content,
+                          is_cad, summary, image_path
+                   FROM ocr_records
+                   WHERE DATE(timestamp) = ? AND is_filtered = 0
+                   ORDER BY timestamp DESC LIMIT ?""",
+                (date, limit),
+            )
+            rows = cur.fetchall()
+        return [
+            {
+                "timestamp": r[0], "process": r[1] or "", "window": r[2] or "",
+                "text": r[3] or "", "is_cad": bool(r[4]),
+                "summary": r[5] or "", "image": r[6] or "",
+            }
+            for r in rows
+        ]
+
     def insert_window_event(self, event: WindowEventRecord):
         """插入一条窗口事件"""
         with self._cursor() as cur:
@@ -704,6 +769,31 @@ class Database:
             for row in rows
         ]
 
+    def query_clipboard_records_by_date(self, date: str, limit: int = 500) -> list[dict]:
+        """按日期查询剪贴板全文记录（2026-11-28 新增，供日报使用）
+
+        剪贴板是中文全文最可靠的来源：键盘钩子只拿到拼音，UIA 读不到自绘窗口，
+        而复制到剪贴板的文字是完整的。已过滤的敏感记录直接排除。
+        """
+        with self._cursor() as cur:
+            cur.execute(
+                """SELECT timestamp, content, source_process, source_window
+                   FROM clipboard_records
+                   WHERE DATE(timestamp) = ? AND is_filtered = 0
+                   ORDER BY timestamp DESC LIMIT ?""",
+                (date, limit),
+            )
+            rows = cur.fetchall()
+        return [
+            {
+                "timestamp": r[0],
+                "text": r[1] or "",
+                "process": r[2] or "",
+                "window": r[3] or "",
+            }
+            for r in rows
+        ]
+
     def count_text_segments(self, session_id: int) -> int:
         """查询某个会话的文本片段数量（轻量查询，用于列表展示）"""
         with self._cursor() as cur:
@@ -737,11 +827,12 @@ class Database:
         """查询某天的应用使用统计"""
         with self._cursor() as cur:
             cur.execute(
-                """SELECT process_name,
+                f"""SELECT process_name,
                     COUNT(*) as session_count,
                     SUM(active_seconds) as total_active,
                     SUM(idle_seconds) as total_idle
                     FROM sessions WHERE DATE(start_time) = ?
+                    AND {VALID_SESSION_SQL}
                     GROUP BY process_name
                     ORDER BY total_active DESC""",
                 (date,),
@@ -763,6 +854,7 @@ class Database:
         with self._cursor() as cur:
             cur.execute(
                 "SELECT DISTINCT DATE(start_time) FROM sessions "
+                f"WHERE {VALID_SESSION_SQL} "
                 "ORDER BY DATE(start_time) DESC LIMIT ?",
                 (limit,),
             )
@@ -828,6 +920,7 @@ class Database:
             cur.execute(
                 """SELECT ts.id, ts.session_id, ts.timestamp, ts.raw_text, ts.source,
                           ts.is_filtered, s.process_name, s.window_title,
+                          s.category, s.icon,
                           DATE(ts.timestamp) as date
                    FROM text_segments ts
                    LEFT JOIN sessions s ON ts.session_id = s.id
@@ -842,7 +935,9 @@ class Database:
                 "id": row[0], "session_id": row[1], "timestamp": row[2],
                 "text": (row[3] or "")[:120], "source": row[4],
                 "is_filtered": bool(row[5]), "process_name": row[6] or "",
-                "window_title": row[7] or "", "date": row[8],
+                "window_title": row[7] or "",
+                "category": row[8] or "其他", "icon": row[9] or "📦",
+                "date": row[10],
             }
             for row in rows
         ]
@@ -853,12 +948,13 @@ class Database:
         """查询日期范围内的应用使用统计"""
         with self._cursor() as cur:
             cur.execute(
-                """SELECT process_name,
+                f"""SELECT process_name,
                     COUNT(*) as session_count,
                     SUM(active_seconds) as total_active,
                     SUM(idle_seconds) as total_idle
                     FROM sessions
                     WHERE DATE(start_time) BETWEEN ? AND ?
+                    AND {VALID_SESSION_SQL}
                     GROUP BY process_name
                     ORDER BY total_active DESC""",
                 (start_date, end_date),
@@ -891,7 +987,7 @@ class Database:
         Returns:
             分类统计列表，按活跃时长降序排列
         """
-        conditions = []
+        conditions = [VALID_SESSION_SQL]
         params: list = []
         if date:
             conditions.append("DATE(start_time) = ?")
@@ -900,7 +996,7 @@ class Database:
             conditions.append("DATE(start_time) BETWEEN ? AND ?")
             params.extend([start_date, end_date])
 
-        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        where = " WHERE " + " AND ".join(conditions)
 
         with self._cursor() as cur:
             cur.execute(
@@ -1696,10 +1792,11 @@ class Database:
         """按小时聚合活跃时长（用于最佳工作时段分析）"""
         with self._cursor() as cur:
             cur.execute(
-                """SELECT CAST(strftime('%H', start_time) AS INTEGER) as hour,
+                f"""SELECT CAST(strftime('%H', start_time) AS INTEGER) as hour,
                     SUM(active_seconds)
                     FROM sessions
                     WHERE DATE(start_time) BETWEEN ? AND ? AND is_filtered = 0
+                    AND {VALID_SESSION_SQL}
                     GROUP BY hour ORDER BY hour""",
                 (start_date, end_date),
             )
@@ -1710,9 +1807,10 @@ class Database:
         """按天聚合活跃时长，返回 {date: active_seconds}"""
         with self._cursor() as cur:
             cur.execute(
-                """SELECT DATE(start_time), SUM(active_seconds)
+                f"""SELECT DATE(start_time), SUM(active_seconds)
                     FROM sessions
                     WHERE DATE(start_time) BETWEEN ? AND ?
+                    AND {VALID_SESSION_SQL}
                     GROUP BY DATE(start_time)""",
                 (start_date, end_date),
             )

@@ -8,12 +8,36 @@ DEFAULTS = {
         "clipboard_enabled": True,
         "clipboard_max_length": 10240,
         "idle_threshold": 300,
+        # 同一应用的短间隔碎片会话合并阈值（秒），0 表示不合并
+        "session_merge_gap_seconds": 10,
         # 采集准确性增强（2026-09-11 新增）
         # accurate_mode=False 时完全回到"纯键盘 + 拼音引擎"链路，可一键回退
         "accurate_mode": True,
         "uia_capture_enabled": True,
         "uia_capture_interval_ms": 500,
         "com_capture_enabled": True,
+    },
+    # 应用分类自定义规则（改 config.yaml 后自动生效，无需重启）
+    "classification": {
+        "custom_rules": [],
+    },
+    # 截图采集（2026-11-28 新增）
+    "screenshot": {
+        "enabled": True,
+        "interval_minutes": 30,
+        "cad_interval_minutes": 10,
+        "dir": "./logs/screenshots",
+        "retention_days": 90,
+        "max_size_mb": 1024,
+        "ocr_enabled": True,
+        "change_threshold": 12,
+        "cad_ai_summary": True,
+        "cad_vision_model": "glm-4v-flash",
+        "exclude_chat": True,
+        "cad_processes": [
+            "zwcad.exe", "xtop.exe", "acad.exe", "autocad.exe",
+            "creo.exe", "solidworks.exe", "catia.exe", "revit.exe",
+        ],
     },
     # 界面模式（2026-09-14 新增）
     # auto = 先试嵌入窗口，超时自动切浏览器 + 托盘；embedded = 仅嵌入；browser = 仅浏览器
@@ -52,7 +76,7 @@ DEFAULTS = {
     },
     "storage": {
         "db_path": "./data/blackbox.db",
-        "markdown_export_dir": "./data/logs",
+        "markdown_export_dir": "./logs/daily",
         "retention_days": 90,
         "auto_archive": True,
         "encryption_enabled": False,  # 是否启用数据库加密（需安装 sqlcipher3）

@@ -18,6 +18,46 @@ collection:
   # 空闲检测
   idle_threshold: 300              # 空闲阈值（秒）
 
+  # 同一应用的短间隔碎片会话合并阈值（秒），0 表示不合并
+  session_merge_gap_seconds: 10
+
+# ==================== 应用分类 ====================
+# 自定义规则改完即时生效，无需重启应用。
+# 规则格式：
+#   custom_rules:
+#     - category: 我的软件
+#       icon: "🔧"
+#       patterns:
+#         process: ["myapp\\.exe"]
+#         title: ["我的软件"]
+classification:
+  custom_rules: []
+
+# ==================== 截图采集 ====================
+# 只截活动窗口；隐私模式、黑名单应用、聊天窗口（exclude_chat）下暂停。
+# 画面无变化时不落盘、不调 OCR；CAD/Creo 仅在变化时调视觉模型写一句概要。
+screenshot:
+  enabled: true                    # 是否开启截图
+  interval_minutes: 30             # 全局截图间隔（分钟）
+  cad_interval_minutes: 10         # CAD/Creo 内的截图间隔（分钟）
+  dir: ./logs/screenshots          # 截图目录
+  retention_days: 90               # 保留天数
+  max_size_mb: 1024                # 目录大小上限（MB），先到先删
+  ocr_enabled: true                # 是否本地 OCR（RapidOCR）
+  change_threshold: 12             # 画面变化判定阈值（0-255）
+  cad_ai_summary: true             # CAD 变化时是否调视觉模型写概要
+  cad_vision_model: "glm-4v-flash" # 视觉模型（复用现有 GLM API Key）
+  exclude_chat: true               # 是否跳过聊天窗口
+  cad_processes:                   # 视为 CAD 的进程名
+    - "zwcad.exe"
+    - "xtop.exe"                   # Creo Parametric 主进程
+    - "acad.exe"
+    - "autocad.exe"
+    - "creo.exe"
+    - "solidworks.exe"
+    - "catia.exe"
+    - "revit.exe"
+
 # ==================== 隐私设置 ====================
 privacy:
   # 应用黑名单（这些应用的键盘输入不会被记录）
@@ -67,7 +107,7 @@ privacy:
 # ==================== 存储设置 ====================
 storage:
   db_path: "./data/blackbox.db"
-  markdown_export_dir: "./data/logs"
+  markdown_export_dir: "./logs/daily"
   retention_days: 90
   auto_archive: true
 

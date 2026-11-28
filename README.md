@@ -15,10 +15,13 @@
 - **AI 报告**：日报 / 周报 / 月报，支持任意 OpenAI 兼容模型（智谱 GLM、阿里通义、DeepSeek、Kimi、OpenAI、自定义）
 - **AI 周度洞察**：报告页「洞察」tab，对比本周 vs 上周活动数据（小时分布 / 每日时长 / 分类占比）生成最佳时段 / 风险信号 / 周环比 / 目标节奏四类洞察卡片；LLM 不可用时自动降级本地统计规则
 - **Web GUI**：macOS 风格三栏界面（pywebview + React），Windows 原生窗口
-- **八视图导航**：驾驶舱 / 速记 / 报告 / 统计 / 活动 / 待办 / 设置 / 关于（工作台 / 记录与报告 / 系统 三组）
+- **九视图导航**：驾驶舱 / 速记 / 报告 / 统计 / 活动 / 截图回看 / 待办 / 设置 / 关于（工作台 / 记录与报告 / 系统 三组）
 - **常驻日历**：标记有采集（蓝点）与有日报（底色）的日期，周 / 月切换
 - **全局搜索（Ctrl+K）**：任意界面唤起命令面板，跨报告 / 待办 / 速记 / 输入记录四类检索，点击结果直达对应模块；活动页支持按日期 / 应用定位历史输入
-- **应用分类**：10 类自动分类（开发/浏览器/通讯/办公/设计/娱乐/系统/数据库/AI），含分类统计
+- **应用分类**：12 类自动分类（开发/浏览器/通讯/办公/设计/娱乐/系统/数据库/AI/工程设计/业务平台/其他），含分类统计；`classification.custom_rules` 改完即时生效，无需重启
+- **活动窗口截图 + 截图回看**（v5.5.0）：全局每 30 分钟一张、CAD/Creo 每 10 分钟一张，只截活动窗口、画面无变化不落盘；隐私模式 / 黑名单 / 聊天窗口 / 锁屏界面自动跳过；JPEG 存 `logs/screenshots/`，保留 90 天且 1GB 上限；侧栏「截图回看」按日期浏览缩略图 + 画面文字 + CAD 概要，可即时截一张
+- **CAD 视觉概要**（v5.5.0）：CAD/Creo 画面变化时才调 GLM 视觉模型，只写一句「在做什么」，不还原画图细节
+- **本地 OCR**（v5.5.3，可选增强）：截图自动做本地文字识别（RapidOCR / onnxruntime CPU 推理，零 API 成本、不联网），识别文本进截图回看与工作日志；未安装依赖时自动降级，其余功能不受影响。见下方「可选：启用本地 OCR」
 - **专注模式**：娱乐应用检测提醒 + 专注会话 + 每日效率目标
 - **待办看板**：AI 从报告自动提取待办，三列看板（@dnd-kit 拖拽）+ 进度跟踪 + AI 推进建议 + 逾期顺延 + toast 提醒；支持「按状态 / 按来源」多维视图
 - **数据导出**：活动数据 CSV / JSON 导出 + 待办列表 CSV 导出（UTF-8 BOM，Excel 兼容）
@@ -82,11 +85,25 @@ Windows 持久化设置（PowerShell，重启后仍生效）：
 
 > `config/config.yaml` 中的 `api_key` 字段默认为占位符 `"your-api-key-here"`，未配置环境变量且未在 GUI 填写时 AI 报告功能不可用。
 
+### 可选：启用本地 OCR（截图文字识别）
+
+截图回看的「画面文字」由本地 OCR 提供，**完全离线、零 API 成本**。依赖不打包进 exe（保持体积轻量），按需装到项目根的 `vendor/` 即可：
+
+```bash
+# 在项目根目录执行（Python 3.11+，需能 pip 联网下载）
+pip install --target vendor "onnxruntime==1.20.1" "numpy==2.2.6" "rapidocr_onnxruntime==1.2.3"
+```
+
+- 装好后**无需改代码、无需重启**：截图时自动加载 `vendor/` 做 OCR；未安装则自动降级为「只存图、不识别」，截图/变化检测/CAD 概要/回看界面照常工作
+- **版本必须锁定**：`onnxruntime 1.32.0` + `numpy 2.5.4` 在 Python 3.13 下加载原生 `.pyd` 会触发访问冲突崩溃（`0xC0000005`），已验证的可用组合是 `1.20.1 / 2.2.6 / 1.2.3`
+- `vendor/` 约 340MB 第三方二进制，已加入 `.gitignore`，**不会上传 GitHub**
+- 可在 `config.yaml` 的 `screenshot.ocr_enabled` 关掉 OCR（仅影响画面文字，不影响截图本身）
+
 ## 界面（三栏）
 
 | 栏 | 内容 |
 |----|------|
-| 左栏 | 分组导航（工作台：驾驶舱 / 速记 · 记录与报告：报告 / 统计 / 活动 / 待办 · 系统：设置 / 关于）+ 搜索框 + Logo |
+| 左栏 | 分组导航（工作台：驾驶舱 / 速记 · 记录与报告：报告 / 统计 / 活动 / 截图回看 / 待办 · 系统：设置 / 关于）+ 搜索框 + Logo |
 | 中栏 | 当前视图内容 |
 | 右栏 | 录制控制（启动 / 暂停 / 停止 / 隐私）+ 状态 + 日历 |
 
@@ -94,7 +111,7 @@ Windows 持久化设置（PowerShell，重启后仍生效）：
 日 / 周 / 月报 + 洞察四 tab 切换，日期导航，点「生成报告」由 LLM 生成（Markdown 渲染）；「洞察」tab 一键生成 AI 周度洞察（LLM 优先，本地统计兜底，结果缓存至 `data/insights/`）。录制中生成日报会自动包含当前会话内容。任意界面 `Ctrl+K` 唤起全局搜索命令面板。
 
 ### 统计视图
-应用使用时长排行（今日 / 本周 / 本月），条形图 + 总活跃时长。
+应用使用时长排行（今日 / 本周 / 本月），默认按中文分类展示，可切「按应用」看进程名；条形图 + 总活跃时长。已排除锁屏 / 空进程名等无效会话，统计口径与活动明细一致。
 
 ### 活动明细
 按日期浏览会话列表（各应用 + 时长），点开看输入文本片段；左栏搜索框输入关键词，跨日期全文检索历史输入。
@@ -176,9 +193,11 @@ set WORKTRACE_DB_KEY=你的加密密钥
 
 ## 数据
 
-- `data/blackbox.db` — SQLite 主库（sessions / text_segments / clipboard_records / window_events / daily_reports / period_reports / todos）
-- `data/logs/` — 每日 Markdown 导出 + AI 报告
+- `data/blackbox.db` — SQLite 主库（sessions / text_segments / clipboard_records / window_events / ocr_records / daily_reports / period_reports / todos）
+- `logs/daily/` — 每日 Markdown 导出 + AI 报告（`logs/worktrace.log` 为运行日志，`logs/archive/` 存历史运行日志）
+- `logs/screenshots/YYYY-MM-DD/` — 活动窗口截图（JPEG，保留 90 天且总量 ≤1GB）
 - `data/backup_历史库_*/` — 历史库归档（永不删）
+- `vendor/` — 可选本地 OCR 依赖（约 340MB，`.gitignore` 排除，不入库；安装方法见上）
 
 > **打包版与源码版共用同一数据库**：`get_app_root` 智能检测——开发者双击 `dist/WorkTrace.exe`（项目内）与 `python -m src.main` 都读写项目根 `data/blackbox.db`；外部用户下载 exe 到任意目录时数据就近放 exe 同级 `data/`。
 
@@ -203,13 +222,18 @@ pyinstaller --noconfirm blackbox.spec
 ```text
 src/
 ├── main.py              # 主入口 / BlackboxEngine
-├── collector/           # 输入 / 窗口 / 剪贴板 / 空闲采集
-│   └── keyboard_hook.py # 键盘捕获引擎（ctypes WH_KEYBOARD_LL + 专用线程消息泵）
+├── collector/           # 输入 / 窗口 / 剪贴板 / 空闲 / 截图采集
+│   ├── keyboard_hook.py # 键盘捕获引擎（ctypes WH_KEYBOARD_LL + 专用线程消息泵）
+│   ├── screenshot_capture.py # 活动窗口截图 + 变化检测 + 本地 OCR（可选 vendor/）
+│   ├── uia_worker.py    # UIA 真实上屏文本采集（独立子进程）
+│   └── wps_com.py       # WPS/Office COM 单元格级读取
 ├── processor/           # 输入缓冲 / 隐私过滤 / 会话管理
 │   ├── input_buffer.py  # 含 IME 文本处理 + 智能去重
 │   ├── privacy_filter.py
 │   ├── session_manager.py
-│   ├── app_classifier.py # 应用自动分类（10 类）
+│   ├── session_merge.py # 展示层碎片会话合并（只读，不改库）
+│   ├── system_processes.py # 系统/自身进程跳过名单（截图与会话共用）
+│   ├── app_classifier.py # 应用自动分类（12 类 + 自定义规则热生效）
 │   ├── focus_mode.py    # 专注模式管理器
 │   └── pinyin_converter.py # 拼音转汉字分层引擎（DAG→HMM→单字映射）
 ├── libs/Pinyin2Hanzi/   # 内置拼音转换引擎（vendored, MIT, 数据 gzip 5.8MB）
@@ -217,7 +241,8 @@ src/
 │   ├── database.py      # 含 SQLCipher 加密支持
 │   ├── models.py
 │   └── data_exporter.py # CSV/JSON 数据导出
-├── ai/                  # LLM 客户端 / 提示词 / 报告生成
+├── ai/                  # LLM 客户端 / 提示词 / 报告生成 / CAD 视觉概要
+│   └── vision_summary.py # CAD/Creo 截图视觉概要（glm-4v-flash）
 ├── ui/                  # web_ui / web_api / rest_api
 │   ├── web_ui.py        # pywebview 窗口 + 自动启动采集
 │   ├── web_api.py       # JS 桥接 API
@@ -225,18 +250,24 @@ src/
 │   └── notification.py  # 系统通知
 └── config/              # 配置管理
 界面优化/优化图设计为macOS风格/   # React 前端源码
-├── src/app/components/  # Sidebar / StatsView / ActivityView / SettingsView / AboutView / PrivacyConsent
+├── src/app/components/  # Sidebar / Dashboard / StatsView / ActivityView / ScreenshotsView / SettingsView / AboutView / PrivacyConsent
 ├── src/app/lib/utils.tsx # 共享工具与组件
 ├── src/styles/theme.css  # CSS 变量主题
-web_frontend/                    # 前端构建产物（打包输入）
-config/                          # 配置文件
-data/                            # 数据 + 日志 + 归档
+web_frontend/                    # 前端构建产物（打包输入，gitignored）
+config/                          # 配置文件（config.yaml 含隐私，gitignored）
+data/                            # 数据库 + 导出（gitignored）
+logs/                            # 运行日志 + 每日工作日志 + 截图（gitignored）
+vendor/                          # 可选本地 OCR 依赖（gitignored，不上传）
 .github/workflows/               # CI 流水线
 ```
 
 ## 更新日志
 
 详见 `CHANGELOG.md`。
+
+### v5.5.3 (2026-11-28) — 本地 OCR 遗留项解决 + 文档同步
+- **截图 OCR 可用**：定位并解决此前的安装/崩溃问题——残留半安装 onnxruntime、以及 onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下的 `.pyd` 访问冲突；锁定可用组合 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3`，装入项目根 `vendor/`（不入库）。修复冻结 exe 下的 vendor 路径解析；已在模拟 exe 环境验证 56 行中文 OCR
+- v5.5.2 全链路分类核对与虚假活跃治理、v5.5.1 统计页按中文分类、v5.5.0 截图回看 + 分类补全 + 采集准确性修复，详见 CHANGELOG
 
 ### v5.4.0 (2026-09-23) — 速记标签化 + 洞察收件箱双写
 

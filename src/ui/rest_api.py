@@ -78,6 +78,8 @@ class RestAPIHandler(BaseHTTPRequestHandler):
                         "id": sess.id, "start_time": sess.start_time,
                         "end_time": sess.end_time, "process_name": sess.process_name,
                         "window_title": sess.window_title,
+                        "category": getattr(sess, "category", "其他"),
+                        "icon": getattr(sess, "icon", "📦"),
                         "active_seconds": sess.active_seconds,
                     },
                     "segments": [
@@ -149,10 +151,12 @@ class RestAPIHandler(BaseHTTPRequestHandler):
         else:
             start = end = date
         items = self.engine._db.query_app_usage_stats_range(start, end)
-        total = sum(it.get("active_seconds", 0) for it in items)
+        categories = self.engine._db.query_category_stats(start_date=start, end_date=end)
+        total = sum(it.get("active_seconds", 0) for it in categories)
         return {
             "range": {"start": start, "end": end, "type": range_type},
-            "items": items,
+            "items": categories,
+            "by_process": items,
             "total_active": total,
         }
 

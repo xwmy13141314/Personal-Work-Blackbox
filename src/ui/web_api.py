@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-_APP_VERSION = "5.4.0"
+_APP_VERSION = "5.5.3"
 
 
 class BlackboxAPI:
@@ -336,6 +336,7 @@ class BlackboxAPI:
                 result.append({
                     "id": r.id, "start_time": r.start_time, "end_time": r.end_time,
                     "process_name": r.process_name, "window_title": r.window_title,
+                    "category": r.category, "icon": r.icon,
                     "active_seconds": r.active_seconds, "idle_seconds": r.idle_seconds,
                     "is_filtered": r.is_filtered,
                     "segment_count": seg_count,
@@ -359,6 +360,7 @@ class BlackboxAPI:
                 "session": {
                     "id": sess.id, "start_time": sess.start_time, "end_time": sess.end_time,
                     "process_name": sess.process_name, "window_title": sess.window_title,
+                    "category": sess.category, "icon": sess.icon,
                     "active_seconds": sess.active_seconds, "idle_seconds": sess.idle_seconds,
                 },
                 "segments": [
@@ -1023,10 +1025,111 @@ class BlackboxAPI:
 
     def open_data_dir(self) -> dict:
         import os
-        data_dir = Path(self._engine._settings.markdown_dir).parent
+        # 数据目录 = 数据库所在目录（不再依赖 markdown_dir.parent，
+        # 工作日志已迁至 logs/daily/，其父目录不是 data/）
+        data_dir = Path(self._engine._settings.db_path).parent
         data_dir.mkdir(parents=True, exist_ok=True)
         os.startfile(str(data_dir.resolve()))
         return {"ok": True}
+
+    def list_screenshots(self, date: str = "") -> dict:
+        """列出截图（含缩略图与 OCR 文字），供界面回看"""
+        import base64
+        import io
+        from PIL import Image
+
+        cfg = self._engine._settings.get("screenshot", {}) or {}
+        raw_dir = str(cfg.get("dir", "./logs/screenshots"))
+        shot_dir = Path(raw_dir)
+        if not shot_dir.is_absolute():
+            shot_dir = Path(self._engine._settings._app_root) / raw_dir
+        if not shot_dir.exists():
+            return {"ok": True, "items": []}
+
+        pattern = f"{date}/*.jpg" if date else "*/*.jpg"
+        files = sorted(shot_dir.glob(pattern), reverse=True)[:60]
+
+        # 关联 OCR 文字
+        ocr_map: dict[str, dict] = {}
+        try:
+            if date:
+                records = self._engine._db.query_ocr_records_by_date(date, limit=200)
+            else:
+                records = []
+                with self._engine._db._cursor() as cur:
+                    cur.execute(
+                        """SELECT timestamp, process_name, window_title, content,
+                                  is_cad, summary, image_path FROM ocr_records
+                           ORDER BY timestamp DESC LIMIT 200"""
+                    )
+                    for r in cur.fetchall():
+                        records.append({
+                            "timestamp": r[0], "process": r[1] or "",
+                            "window": r[2] or "", "text": r[3] or "",
+                            "is_cad": bool(r[4]), "summary": r[5] or "",
+                            "image": r[6] or "",
+                        })
+            ocr_map = {r.get("image", ""): r for r in records}
+        except Exception:
+            pass
+
+        # 中文分类（截图数量少，复用一个分类器实例）
+        try:
+            from src.processor.app_classifier import AppClassifier
+            shot_classifier = AppClassifier()
+        except Exception:
+            shot_classifier = None
+
+        items = []
+        for path in files:
+            item: dict = {
+                "name": path.name,
+                "date": path.parent.name,
+                "time": path.stem.split("_")[0],
+                "path": str(path),
+                "size": path.stat().st_size,
+            }
+            try:
+                img = Image.open(path)
+                item["width"], item["height"] = img.size
+                img.thumbnail((320, 200))
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=70)
+                item["thumb"] = "data:image/jpeg;base64," + base64.b64encode(
+                    buf.getvalue()
+                ).decode("ascii")
+            except Exception:
+                item["thumb"] = ""
+            rec = ocr_map.get(str(path))
+            if rec:
+                item["text"] = rec.get("text", "")
+                item["summary"] = rec.get("summary", "")
+                item["process"] = rec.get("process", "")
+                item["window"] = rec.get("window", "")
+                item["isCad"] = bool(rec.get("is_cad"))
+                # 截图卡片显示中文分类而非进程名
+                if shot_classifier:
+                    try:
+                        cat, icon = shot_classifier.classify(
+                            rec.get("process", ""), rec.get("window", "")
+                        )
+                        item["category"] = cat
+                        item["icon"] = icon
+                    except Exception:
+                        pass
+            items.append(item)
+
+        return {"ok": True, "items": items}
+
+    def capture_screenshot_now(self) -> dict:
+        """立即截一张活动窗口（遵守隐私门控）"""
+        try:
+            ok = self._engine.capture_screenshot_now()
+            return {"ok": bool(ok)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def export_data(self, format: str, data_type: str, date: str | None = None) -> dict:
         """导出数据

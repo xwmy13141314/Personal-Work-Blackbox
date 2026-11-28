@@ -128,6 +128,11 @@ class Settings:
         """完整配置字典（供扩展模块读取自定义配置段）"""
         return self._data
 
+    @property
+    def config_path(self) -> Path | None:
+        """配置文件路径（供分类器检测热重载）"""
+        return self._config_path
+
     def get(self, dot_path: str, default: Any = None) -> Any:
         """通过点号路径获取配置值，如 'collection.window_poll_interval'"""
         keys = dot_path.split(".")

@@ -41,6 +41,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from .uia_capture import diff_increment as _diff_increment_shared
+
 try:
     import ctypes.wintypes as wt
 except Exception:  # 非 Windows 平台
@@ -488,23 +490,5 @@ class WpsComCapture:
 
     @staticmethod
     def _diff_increment(old: str, new: str) -> str:
-        """从全量文本变化中提取本次新增内容
-
-        - 尾部追加（主模式）→ 直接取增量
-        - 退格删除 → 空
-        - 中间修改/替换 → 取最长公共前缀之后的部分
-        """
-        if not old:
-            return new
-        if new == old:
-            return ""
-        if new.startswith(old):
-            return new[len(old):]
-        if old.startswith(new):
-            return ""  # 删除操作，不产出新文本
-        lcp = 0
-        for a, b in zip(old, new):
-            if a != b:
-                break
-            lcp += 1
-        return new[lcp:]
+        """复用 UIA 的差分实现（2026-11-28 起统一，避免两份逻辑漂移）"""
+        return _diff_increment_shared(old, new)

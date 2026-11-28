@@ -41,13 +41,20 @@ MAX_TEXT_LENGTH = 4000
 
 
 def _ensure_stdout() -> None:
-    """保证 stdout 可用
+    """保证 stdout 可用且强制 UTF-8
 
-    打包版是 GUI 子系统(windowed)，无控制台时 `sys.stdout` 为 None；
-    但父进程用管道启动本进程时 fd 1 是有效的，可直接接回来。
+    父进程按 UTF-8 解码管道（见 uia_worker_capture._popen_kwargs）。
+    Windows 中文 locale 下若沿用系统默认的 cp936，中文会写成 GBK 字节，
+    父进程解出 "ƽ̨" 这类乱码。因此无论 stdout 是否已存在都要重钉编码。
     """
     if sys.stdout is not None:
-        return
+        try:
+            reconfigure = getattr(sys.stdout, "reconfigure", None)
+            if reconfigure:
+                reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+                return
+        except Exception:
+            pass
     try:
         sys.stdout = os.fdopen(1, "w", encoding="utf-8", errors="replace", buffering=1)
     except Exception:

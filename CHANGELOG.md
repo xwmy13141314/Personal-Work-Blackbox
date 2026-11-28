@@ -1,5 +1,89 @@
 # Changelog
 
+## v5.5.3 - 2026-11-28 — 本地 OCR 遗留项解决 + 文档全面同步
+
+### 修复
+- **截图 OCR 从「不可用」变为可用**：v5.5.0 起截图就带本地 OCR 设计，但当前环境安装 `rapidocr_onnxruntime` 时 DLL 写入被安全策略拒绝，代码降级为「只存图、不识别」。本次在获授权后完成安装与排障：
+  - 根因一：先前残留的 `onnxruntime` 只有 `.py` 没有 `.pyd/.dll`（半安装状态），`import` 直接 ImportError
+  - 根因二：提权重装后 `onnxruntime 1.32.0` + `numpy 2.5.4` 组合在 Python 3.13 下加载 `.pyd` 触发 `0xC0000005` 访问冲突（段错误），逐步定位到 `onnxruntime_pybind11_state.pyd`
+  - 已验证组合并锁定：**onnxruntime 1.20.1 + numpy 2.2.6 + rapidocr_onnxruntime 1.2.3**
+  - 依赖装入项目根 `vendor/`（约 340MB 第三方二进制，`.gitignore` 排除，**不入库、不上传**），保持 exe 轻量；`requirements.txt` 记录安装命令与版本锁定原因
+  - 修复 `screenshot_capture.py` 的 vendor 路径解析：冻结 exe 里 `__file__` 指向 `_MEI` 临时目录，原写法反推不到项目根；改用 `settings._app_root`（源码版/打包版一致），并把 vendor 追加到 `sys.path` 末尾（已打包进 exe 的 PIL/yaml 优先）
+  - 端到端验证：在「禁用 site-packages（`-S`）」环境模拟冻结 exe，仅 stdlib + vendor 即可识别出真实截图 56 行中英文（含中文界面文本）
+- **版本号统一 5.5.2 → 5.5.3**：`pyproject.toml` / `web_api.py` / 前端 `AboutView.tsx`（此前 About 页还停留在 5.4.0，一并修正）
+
+### 说明
+- **exe 暂未重打包**：按用户安排，本轮先更新文档并同步 GitHub，暂不中断正在运行的应用去替换 `dist/WorkTrace.exe`。源码与 `vendor/` 已就位，下次打包后运行中的 exe 即自动具备 OCR；源码方式（`python -m src.main`）当前已可用
+- OCR 为纯本地增强（onnxruntime CPU 推理），零 API 成本、不联网；即使 `vendor/` 缺失也会自动降级，截图/变化检测/CAD 视觉概要/截图回看照常工作
+- 文档同步：README（新增截图回看/OCR/分类治理特性 + 「可选：启用本地 OCR」章节 + 数据目录）、PRD（v5.5.3 状态/架构/功能规格/版本历史）、使用说明（截图回看视图 + OCR + 开机自启）、HANDOVER（当前快照覆盖更新）
+
+## v5.5.2 - 2026-11-28 — 全链路分类核对与虚假活跃治理
+
+### 修复
+- **全项目分类漏接一次性补齐**：审查发现 v5.5.1 只修了统计页，以下链路仍在显示/使用原始进程名，现已全部改为中文分类：
+  - 活动明细列表与全文搜索结果（后端透传 `category/icon`，前端改为中文名+图标，进程名作为次要小字保留）
+  - 日报/周报/月报的 LLM Prompt 与 Markdown 工作日志（`app_stats` 改查分类统计，`_sessions_to_context` 补 `category/icon`）
+  - 待办推进建议、REST API（`/api/stats` 返回分类统计，`items` 保持兼容，`by_process` 提供原始视图）
+  - 截图回看卡片（末级兜底由 `zwcad.exe` 改为中文分类）
+- **虚假活跃从源头阻断**：查明空进程名来自锁屏时 `GetForegroundWindow()` 返回 0，`WindowTracker` 把空上下文当切换、`SessionManager` 无条件建会话并按 ≥5 秒落库。现三处加守卫：无效上下文整段计入空闲且不建会话、空进程名不建会话、落库前再兜底
+- **系统界面进程统一排除**：新建 `src/processor/system_processes.py`，集中管理锁屏/通知中心/开始菜单/应用自身进程名单；截图模块与会话管理器共用。`lockapp.exe` 历史累计 392512 秒虚假活跃已不再计入
+- **统计口径统一**：新增 `VALID_SESSION_SQL` 常量，6 处统计 SQL（日/区间应用与分类、小时分布、每日总量、可用日期）统一排除无效会话，消除周报"最佳工作时段""日均""连续天数"虚高
+- **分类规则补齐**：`notepad.exe`→办公文档、`cc-switch.exe`→开发工具、`qqplayer/wmplayer/potplayer/vlc`→娱乐休闲；已再回填 257 条历史记录
+- **前端 mock 对齐**：补齐 `category/icon`、截图样例、搜索样例、12 个分类（此前缺工程设计/业务平台）
+
+### 说明
+- 版本号：5.5.1 → 5.5.2；535 项测试通过，端到端验证所有修复点
+
+## v5.5.1 - 2026-11-28 — 统计页按中文分类 + 排除无效会话
+
+### 修复
+- **统计页一直显示原始进程名**：此前「应用统计」页调用按进程名分组的 `get_app_stats`，v5.5.0 新增的 `AppClassifier` 完全没接到这条链路，所以仍是 `weixin.exe`、`voc-platform.exe` 一堆英文名。现在默认按中文分类展示，并新增「按分类 / 按应用」切换，两种视图都能看
+- **「未知应用」虚高 2h28m**：空进程名会话（锁屏/注销时没拿到前台窗口）被当成有效会话计入活跃时长，11-27 有 11 条、合计 2h29m，其中单条最长 5134 秒。现已在所有统计 SQL（日/区间、应用/分类）中排除 `process_name IS NULL OR TRIM(process_name)=''`
+- **历史分类未回填**：v5.5.0 改的分类规则对已有会话不生效，已回填 14630 条（17364 → 2734），ZWCAD/Creo 等旧记录现归入「工程设计」
+
+### 说明
+- 版本号：5.5.0 → 5.5.1
+
+## v5.5.0 - 2026-11-28 — 截图回看 + 分类补全 + 采集准确性修复
+
+### 新增
+- **活动窗口截图**：全局每 30 分钟一张，CAD/Creo 每 10 分钟一张；只截活动窗口，画面无变化不落盘（借鉴 Windrecorder 的变化检测）；隐私模式、应用黑名单、聊天窗口、锁屏/登录等系统界面自动跳过；JPEG quality=85（单张约 300KB），`logs/screenshots/` 保留 90 天且 1GB 上限
+- **CAD 视觉概要**：仅 CAD/Creo 画面变化时才调 GLM 视觉模型（`glm-4v-flash`，复用现有 API Key），只写一句「在做什么」，不还原画图细节
+- **截图回看界面**：侧栏新增「截图回看」，按日期查看缩略图、概要与画面文字，支持立即截一张
+- **应用分类补全**：新增「工程设计」（`zwcad.exe`、`xtop.exe`=Creo 主进程等）与「业务/工作平台」（VoC），并补齐 Trae/ZCode/Antigravity/千问/豆包/元宝/Cherry Studio/DeepSeek Harness/阿里邮箱/网易UU远程/Tabbit 等本机应用
+- **自定义分类规则**：`config.yaml` 的 `classification.custom_rules` 改完即时生效（分类器检测配置文件时间戳自动重建，无需重启）
+- **剪贴板进日报**：此前 7548 条剪贴板全文只入库未使用，现已接入 AI 日报 prompt 与 Markdown 工作日志（已过滤敏感记录）
+
+### 修复
+- **UIA 中文乱码**：子进程 stdout 在中文 locale 下用 GBK 写管道、父进程按 UTF-8 读，产出 `ƽ̨` 这类乱码；现在无论 stdout 是否已存在都强制 `reconfigure(encoding="utf-8")`
+- **UIA 文本错位**：旧差分取「最长公共前缀之后的全部内容」，中间插入时把旧尾巴当成新输入；改用 `SequenceMatcher` 只取真正插入的片段，并在提交处加长度防呆。WPS COM 差分复用同一实现
+- **碎片会话淹没时间线**：同应用 10 秒内的会话在导出/日报时合并（只读展示层，不改原始库）。实测 2026-11-27 的 563 段合并为 397 条
+- **日报 100 条截断**：会话查询上限由 100 提到 3000
+
+### 说明
+- OCR 为可选增强：RapidOCR（onnxruntime）在当前环境因 DLL 写入权限受限未能安装；代码已做降级，OCR 不可用时截图、变化检测、CAD 概要、回看界面均正常工作
+- 版本号：5.4.1 → 5.5.0
+
+## v5.4.1 - 2026-11-16 — 日志统一收敛 + 单实例守卫 + 自启动 + 快捷键修复
+
+### 新增
+- **单实例守卫**：`src/main.py: acquire_single_instance()` 用命名互斥量（`Local\WorkTrace_SingleInstance`）保证同时只有一个实例；重复启动时把已有窗口唤到前台并静默退出。避免「开机自启 + 手动双击」造成两套键盘钩子、两个进程争抢同一个 SQLite。UIA 采集子进程走 `--uia-worker` 分支，不受影响
+- **运行日志轮转**：`setup_logging()` 改用 `RotatingFileHandler`（5MB × 5 备份），替换原来无上限的 `FileHandler`
+
+### 变更
+- **日志目录统一到 `logs/`**：运行日志 `logs/worktrace.log`；工作日志与报告 `logs/daily/`；历史日志 `logs/archive/`
+- **配置默认值**：`storage.markdown_export_dir` 由 `./data/logs` 改为 `./logs/daily`（`defaults.py`、`config.example.yaml`、本地 `config.yaml` 同步）
+- **`open_data_dir`**：改为取 `db_path` 的父目录，不再依赖 `markdown_dir.parent`（日志迁出 `data/` 后原写法会打开错误目录）
+- **版本号**：5.4.0 → 5.4.1
+
+### 修复
+- **打包版全局快捷键一律注册失败**：报 `TypeError: this function takes 6 arguments (7 given)`。根因是 `ctypes.windll.user32.ToUnicodeEx` 的函数对象为进程级缓存，被其它模块按 6 参数签名覆盖了 pynput 在 import 时设置的 7 参数签名。新增 `src/ui/hotkey_manager.py: _fix_to_unicode_ex_signature()` 在创建监听器前重新钉死 Win32 原型。**与管理员权限无关**（旧日志里「可能需要管理员权限」的提示是误导，已改文案）
+- **`dist/dist/` 旧部署目录造成的双库隐患**：该目录已归档移除，运行时数据只保留项目根 `data/` 一套
+
+### 运维（仅本机，不入库）
+- 开机自启动：写入 `HKCU\...\CurrentVersion\Run` 的 `WorkTrace` 项（说明见 `docs/开机自启动方法.txt`）。任务计划程序对本项目未签名 exe 一律返回 `0x80004005`，实测与中文路径无关
+- 清理：旧构建中间产物、重复数据库、旧部署目录归档为 `backups/archive-20261116.zip` 后删除，仓库工作区 1010MB → 506MB
+
 ## v5.4.0 - 2026-09-23 — 速记标签化 + 洞察收件箱双写 + 拼音词典入库修复
 
 > 本版把一条**并行开发线**（v4.3.1 基线上、未提交的本地 v4.5.0「洞察速记」）收编进 v5.3.0 主线：

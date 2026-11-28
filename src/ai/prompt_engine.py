@@ -37,6 +37,9 @@ BUILTIN_USER_TEMPLATE = """请分析以下今日活动记录，生成工作日�
 ## 剪贴板记录
 {clipboard_records}
 
+## 画面文字与 CAD 概要
+{ocr_records}
+
 请生成包含以下部分的日报：
 1. **今日概览**（一段话总结今天做了什么，不超过 3 句话）
 2. **已完成事项**（按重要程度排序，每项一句话说明）
@@ -315,13 +318,20 @@ class PromptEngine:
         app_stats_text = self._format_app_stats(data.get("app_usage_stats", []))
         timeline_text = self._format_timeline(data.get("sessions", []))
         text_summary = self._format_text_summary(data.get("sessions", []))
-        clipboard_text = self._format_clipboard(data.get("sessions", []))
+        # 2026-11-28：剪贴板改为按日期独立传入，不再依赖 session 嵌套（会被截断）
+        clipboard_source = data.get("clipboard_records")
+        clipboard_text = self._format_clipboard(
+            clipboard_source if clipboard_source is not None else data.get("sessions", [])
+        )
+
+        ocr_text = self._format_ocr(data.get("ocr_records", []))
 
         user_content = self._daily_user.format(
             app_usage_stats=app_stats_text,
             activity_timeline=timeline_text,
             text_segments_summary=text_summary,
             clipboard_records=clipboard_text,
+            ocr_records=ocr_text,
         )
 
         return [
@@ -487,13 +497,14 @@ class PromptEngine:
 
         lines = ["| 应用 | 活跃时长 | 会话数 |", "|------|---------|--------|"]
         for s in stats[:15]:
-            process = s.get("process_name", "unknown")
+            # 优先中文分类（weixin.exe → 通讯社交），无分类才用进程名
+            label = s.get("category") or s.get("process_name") or "未知应用"
             active = s.get("active_seconds", 0)
             hours = int(active // 3600)
             minutes = int((active % 3600) // 60)
             duration = f"{hours}h {minutes:02d}m" if hours > 0 else f"{minutes}m"
             count = s.get("session_count", 0)
-            lines.append(f"| {process} | {duration} | {count} |")
+            lines.append(f"| {label} | {duration} | {count} |")
 
         total = sum(s.get("active_seconds", 0) for s in stats)
         hours = int(total // 3600)
@@ -515,9 +526,9 @@ class PromptEngine:
             start_short = start[11:16] if len(start) >= 16 else "?"
             end_short = end[11:16] if len(end) >= 16 else "?"
 
-            process = s.get("process_name", "")
+            label = s.get("category") or s.get("process_name") or "未知应用"
             title = s.get("window_title", "")
-            lines.append(f"- **{start_short}-{end_short}** | {process} | {title}")
+            lines.append(f"- **{start_short}-{end_short}** | {label} | {title}")
 
         return "\n".join(lines)
 
@@ -538,16 +549,53 @@ class PromptEngine:
         return "\n".join(segments[:100])
 
     @staticmethod
-    def _format_clipboard(sessions: list[dict]) -> str:
-        """格式化剪贴板记录"""
-        items = []
-        for s in sessions:
-            for item in s.get("clipboard_items", []):
-                text = item.get("text", "")
-                if text:
-                    items.append(f"- {text[:200]}")
+    def _format_clipboard(records: list[dict]) -> str:
+        """格式化剪贴板记录
+
+        兼容两种输入：
+        - 2026-11-28 起：按日期查询的平级记录列表 [{timestamp, text, process, window}]
+        - 旧格式：session 列表，剪贴板嵌在 clipboard_items 里
+        """
+        items: list[str] = []
+        for rec in records or []:
+            if not isinstance(rec, dict):
+                continue
+            if "clipboard_items" in rec:
+                nested = rec.get("clipboard_items") or []
+                for item in nested:
+                    text = str(item.get("text", ""))
+                    if text:
+                        items.append(f"- {text[:200]}")
+                continue
+            text = str(rec.get("text", ""))
+            if not text:
+                continue
+            ts = str(rec.get("timestamp", ""))[11:16]
+            proc = rec.get("process", "")
+            prefix = f"[{ts} {proc}] " if proc else (f"[{ts}] " if ts else "")
+            items.append(f"- {prefix}{text[:300]}")
 
         if not items:
             return "（无剪贴板记录）"
 
-        return "\n".join(items[:50])
+        return "\n".join(items[:80])
+
+    @staticmethod
+    def _format_ocr(records: list[dict]) -> str:
+        """格式化截图 OCR 文字与 CAD 概要"""
+        items: list[str] = []
+        for rec in records or []:
+            if not isinstance(rec, dict):
+                continue
+            ts = str(rec.get("timestamp", ""))[11:16]
+            proc = rec.get("process", "")
+            summary = str(rec.get("summary", "") or "").strip()
+            text = " ".join(str(rec.get("text", "") or "").split())[:200]
+            prefix = f"[{ts} {proc}]" if proc else f"[{ts}]"
+            if summary:
+                items.append(f"- {prefix} 画面概要：{summary}")
+            elif text:
+                items.append(f"- {prefix} {text}")
+        if not items:
+            return "（无截图记录）"
+        return "\n".join(items[:60])
