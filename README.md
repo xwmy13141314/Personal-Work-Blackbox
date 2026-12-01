@@ -7,6 +7,20 @@
 
 **纯本地运行（Local Only）· 不联网、不上传、数据只存本机。**
 
+## 文档导航
+
+| 文档 | 内容 | 什么时候看 |
+|------|------|-----------|
+| [README.md](README.md) | 项目概览、快速开始、配置、打包 | 第一次接触 |
+| [docs/使用说明.md](docs/使用说明.md) | 逐视图操作手册、快捷键、数据位置、开机自启 | 日常使用 |
+| [docs/PRD_WorkTrace_v4.md](docs/PRD_WorkTrace_v4.md) | 产品定位、系统架构、功能规格、性能/安全指标、版本历史 | 改需求 / 做规划 |
+| [CHANGELOG.md](CHANGELOG.md) | 逐版本变更明细（顶部有版本索引） | 查某版本改了什么 |
+| [HANDOVER.md](HANDOVER.md) | **当前状态快照**：版本、环境、下一步、已知的坑 | 新会话 / 接手 |
+| [CLAUDE.md](CLAUDE.md) | 稳定技术决策与约定（给 AI 协作使用） | 改代码前 |
+| [docs/开机自启动方法.txt](docs/开机自启动方法.txt) | 自启动的查看 / 重建 / 撤销命令 | 自启动失效时 |
+
+> 版本下载：[GitHub Releases](https://github.com/xwmy13141314/Personal-Work-Blackbox/releases) · 最新 **v5.5.3**（2026-11-28）
+
 ---
 
 ## 特性
@@ -265,9 +279,30 @@ vendor/                          # 可选本地 OCR 依赖（gitignored，不上
 
 详见 `CHANGELOG.md`。
 
-### v5.5.3 (2026-11-28) — 本地 OCR 遗留项解决 + 文档同步
-- **截图 OCR 可用**：定位并解决此前的安装/崩溃问题——残留半安装 onnxruntime、以及 onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下的 `.pyd` 访问冲突；锁定可用组合 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3`，装入项目根 `vendor/`（不入库）。修复冻结 exe 下的 vendor 路径解析；已在模拟 exe 环境验证 56 行中文 OCR
-- v5.5.2 全链路分类核对与虚假活跃治理、v5.5.1 统计页按中文分类、v5.5.0 截图回看 + 分类补全 + 采集准确性修复，详见 CHANGELOG
+### v5.5.3 (2026-11-28) — 本地 OCR 遗留项解决 + 重打包 + 文档同步
+- **截图 OCR 可用**：定位并解决此前的安装/崩溃问题——残留半安装 onnxruntime、以及 onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下的 `.pyd` 访问冲突；锁定可用组合 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3`，装入项目根 `vendor/`（不入库）。修复冻结 exe 下的 vendor 路径解析
+- **exe 重打包**：`blackbox.spec` 显式排除 OCR 依赖（否则体积从 38MB 涨到 94MB，且可能与 vendor 冲突）；`ScreenshotCapture` 初始化即挂载 vendor（变化检测同样依赖 numpy）。打包版实测 OCR 869 字，旧版为 0 字
+- **已发布 GitHub Release**（Latest）：https://github.com/xwmy13141314/Personal-Work-Blackbox/releases/tag/v5.5.3
+
+### v5.5.2 (2026-11-28) — 全链路分类核对 + 虚假活跃治理
+- 活动明细、全文搜索、日报/周报/月报 Prompt、Markdown 日志、待办建议、REST API、截图回看全部改用中文分类
+- 空进程名（锁屏）与系统界面进程从源头阻断建会话；`VALID_SESSION_SQL` 统一 6 处统计口径
+- 分类规则补齐（记事本 / 播放器 / cc-switch 等），回填 257 条历史记录
+
+### v5.5.1 (2026-11-28) — 统计页按中文分类
+- 统计页此前仍按 `process_name` 分组，现在默认按中文分类，可切「按分类 / 按应用」
+- 排除空进程名会话，历史分类回填 14630 条
+
+### v5.5.0 (2026-11-28) — 截图回看 + 分类补全 + 采集准确性
+- **活动窗口截图**：全局 30 分钟 / CAD 10 分钟，只截活动窗口；缩略图灰度变化检测，无变化不落盘；JPEG 存 `logs/screenshots/`，90 天 / 1GB 上限；隐私模式、黑名单、聊天窗口、系统界面自动跳过；侧栏新增「截图回看」视图
+- **CAD 视觉概要**：CAD/Creo 画面变化时调用视觉模型生成一句「在做什么」（可选）
+- **分类扩到 12 类**：新增「工程设计」「业务平台」；`classification.custom_rules` 热生效
+- **采集准确性**：UIA 中文乱码 / 文本错位修复（差分只取真实新增）；碎片会话自动合并；剪贴板全文进日报
+
+### v5.4.1 (2026-11-16) — 日志统一 + 单实例 + 自启动
+- 所有日志收敛到 `logs/`（运行日志 `worktrace.log` 5MB×5 轮转、每日 `logs/daily/`、截图 `logs/screenshots/`）
+- 单实例守卫（命名互斥量），重复启动不双开、不双写库
+- 开机自启（注册表 Run 项）+ 打包版全局快捷键修复（pynput `ToUnicodeEx` 签名冲突）
 
 ### v5.4.0 (2026-09-23) — 速记标签化 + 洞察收件箱双写
 

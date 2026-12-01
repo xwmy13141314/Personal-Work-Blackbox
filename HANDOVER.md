@@ -5,10 +5,18 @@
 ## 1. 项目是什么
 职迹 WorkTrace：纯本地、隐私优先的个人 AI 工作日志工具。三层采集（键盘含中文 IME + 窗口切换 + 剪贴板）+ 活动窗口截图 → 隐私过滤 → LLM 日报/周报/月报 + 待办闭环 + 报告可视化 + 导出 + 拼音智能识别 + UIA/COM 真实上屏文本 + 本地 OCR/CAD 视觉概要。仓库根（唯一主线）：**`D:\AI 学习\AI coding\职迹\`**（GitHub main + 完整历史）。旧的 `E:\工作\AI CLOUDE\职迹\轻量化键盘记录工具\` 已废弃。
 
-## 2. 当前任务
-**v5.5.3（2026-11-28，本地改动 + 文档同步，待推送）**：解决 OCR 遗留项——半安装 onnxruntime + 新版本 `.pyd` 访问冲突的根因定位，锁定 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3` 装入项目根 `vendor/`（gitignored，不上传），修复冻结 exe 的 vendor 路径解析，端到端验证 56 行中文 OCR；文档全面同步（CHANGELOG/README/PRD/使用说明/HANDOVER）。
+## 2. 当前状态（2026-12-01 核对）
 
-**v5.5.0~v5.5.2（2026-11-28，本地改动）**：截图回看 + 变化检测 + 90天/1GB 保留 + CAD 视觉概要；分类补全（工程设计/业务平台，12 类）+ 自定义规则热生效；剪贴板进日报；UIA 乱码/错位修复；碎片会话合并；统计页按中文分类；全链路分类核对 + 空进程名/系统界面虚假活跃治理。日志统一到 `logs/`（运行日志 `worktrace.log` 5MB×5、每日 `logs/daily/`、截图 `logs/screenshots/`）；单实例守卫；开机自启（注册表 Run 项，**会被清理工具周期性删除，需重建**）；打包版全局快捷键 ToUnicodeEx 签名修复。
+**v5.5.3 已完整发布（2026-11-28）**：代码提交 `88586f4` 已推送 main（0 ahead / 0 behind）；GitHub Release 已发布并标记 **Latest**（tag `v5.5.3`，附件 `WorkTrace.exe` 39,503,339 字节）。本机正在运行的就是这个 exe（17:43 重打包），打包版 OCR 已实测（同一截图 869 字，旧版 0 字）。
+
+**本版解决的事**：
+- 本地 OCR 从「不可用」变为可用：根因是残留半安装 onnxruntime + 新版 `.pyd` 在 Python 3.13 的访问冲突；锁定 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3` 装入 `vendor/`（gitignored）
+- exe 重打包：`blackbox.spec` 显式排除 OCR 依赖（不排会 38MB→94MB 且可能优先于 vendor 加载）；`ScreenshotCapture` 改为初始化即挂载 vendor（变化检测也依赖 numpy）
+- 文档全量同步，CHANGELOG 增加版本索引
+
+**v5.5.0~v5.5.2 主线**：活动窗口截图 + 变化检测 + 90天/1GB 保留 + CAD 视觉概要 + 截图回看界面；分类补全 12 类（工程设计/业务平台）+ `custom_rules` 热生效；全链路中文分类 + 空进程名/系统界面虚假活跃治理；剪贴板进日报；UIA 乱码/错位修复；碎片会话合并。
+
+**v5.4.1**：日志统一到 `logs/`（`worktrace.log` 5MB×5、`logs/daily/`、`logs/screenshots/`）+ 单实例守卫 + 开机自启（注册表 Run 项，**会被清理工具周期性删除，需重建**）+ 打包版全局快捷键修复。
 
 **重要约定**：`dist/`、`data/`、`logs/`、`backups/`、`web_frontend/`、`config/config.yaml`、`vendor/`、`.workbuddy/`、`_local_source_backup_*/` 全部 gitignored，禁止上传（含个人隐私与第三方二进制）。实际运行的是 `dist/WorkTrace.exe`（**v5.5.3，2026-11-28 17:43 重打包，已带 OCR**；38MB，OCR 依赖外挂 `vendor/`）。
 
@@ -16,51 +24,46 @@
 
 **并行线遗留说明**：本地 v4.5.0 的独立 `insights` 表、`todo_archiver.py`、前端 `InsightView.tsx` 均为**重复实现，已弃用**（v5.3.0 已分别有 `notes` 速记表、`DataExporter.append_todo_archive`、`QuickNoteView`）。源码备份在 `_local_source_backup_20260923/`。
 
-## 3. 已完成进展
+## 3. 版本里程碑
 
-**本会话（2026-09-23）v5.4.0 速记标签化 + 洞察收件箱双写 + 旧库升级搬移（测试 539 passed / 0 failed）：**
-- [x] 速记标签：`notes` 增加 `tags` 列（含旧库迁移）；标签归一化（中英文逗号、去重）；标签云（次数降序）；按标签精确筛选（逗号包裹匹配）；搜索命中内容 + 标签
-- [x] 洞察收件箱双写：`src/storage/insight_capture.py`（`save_to_inbox` / `normalize_tags` / `inbox_status` / `count_inbox_files`）；速记保存时同步落盘 Markdown（frontmatter `type/created/tags/source`，文件名 `YYYY-MM-DD_HHMM.md`，同分钟加序号）
-- [x] 收件箱配置面板：目录写入 `config.yaml` 的 `insight.inbox_dir`，**热生效**（写文件 + 更新引擎内存配置 + 重载单例）；显示连通性/可写性/待处理文件数
-- [x] 全局快捷键 Ctrl+Alt+I（`hotkey_manager` + `web_ui` 接线 + 前端 `wt:open-note-capture` 事件 → 跳转速记页 + 聚焦输入框）
-- [x] **Web UI 模式补齐全局快捷键**：此前 `Ctrl+Alt+P/R/N` 仅在托盘/GUI 模式注册；现 `run_web()` 内统一注册，`_on_closing` 时 `hotkey_manager.stop()`
-- [x] 速记页四指标（今日/本周/累计/置顶）+ 卡片标签 chip 可点选筛选
-- [x] **修复上游缺陷**：`.gitignore` 的 `data/` 规则误排除 `src/libs/Pinyin2Hanzi/data/*.json.gz` → 新克隆仓库拼音识别退化为单字映射（`test_pinyin_converter.py` 8 个用例失败）。补回 6 个词典文件（5.9MB，vendored letiantian/Pinyin2Hanzi · MIT）+ `.gitignore` 例外规则
-- [x] 版本号统一 5.4.0（web_api / AboutView / pyproject）；文档同步（CHANGELOG v5.4.0 / README / PRD 版本+历史 / 使用说明与 + 视图导航 + 快捷键 + 配置项）
-- [x] 合并策略：以 GitHub v5.3.0 为基线，只移植本地独有能力；重复实现（insights 表 / todo_archiver / InsightView / 旧 keyboard_hook 清理）全部弃用
+> 详细变更见 `CHANGELOG.md`（顶部有版本索引）。这里只留版本、日期、一句话与提交，避免快照越堆越长。
 
-**v5.3.0 输入采集准确性（2026-09-15~09-21，已推送，测试基线 504 passed + 8 failed 拼音词典缺失）：**
-- [x] C1 数字键选字触发 IME 上屏检查：`_IME_CONFIRM_VKS` 覆盖数字键（主键盘 0x30-0x39 + 小键盘 0x60-0x69），确认键后 35ms 轮询 `ImmGetCompositionStringW` 取上屏结果
-- [x] C2 钩子回调减负防丢键：`_kbd_hook_callback` 仅最小解析 `put_nowait` 入队，`_dispatch_loop` 独立线程消费
-- [x] C3 残缺拼音不硬转：`pinyin_converter.py` 置信度门控（2 音节 ≥-0.9 / ≥3 音节 ≥-1.0），低置信度转 HMM 仲裁，仍低保留原文
-- [x] C4 AI 增强结果前端视觉区分：`ActivityView.tsx` Sparkles 图标 + accent 高亮
-- [x] B1 UIA 快照采集：**独立子进程模式**（`uia_worker.py` + `uia_worker_capture.py` 代理；实测主进程 import comtypes 会毁掉 pywebview WebView2 窗口）；Value→Text→MSAA 三路读取；控件基线差分；快照过期 2.5s 回退键盘文本；密码控件跳过；子进程崩溃自动重启（5s 退避）
-- [x] B2 后端集成：`main.py` `_on_text_commit` 阶段 `CaptureRouter` 三路仲裁（COM 优先 > UIA > 键盘兜底）入库前替换；`--uia-worker` 参数在 GUI/引擎初始化前分流
-- [x] B3 前端展示真实上屏文本；配置项 `accurate_mode` / `uia_capture_enabled` / `com_capture_enabled` / `uia_capture_interval_ms`
-- [x] WPS/Office COM 采集（`wps_com.py`）：GetActiveObject 只读绑定（绝不启动新进程），duck typing 判断表格/文档，覆盖 WPS 表格这类 UIA 读不到的控件
-- [x] 版本号统一 5.3.0（web_api / AboutView / pyproject）；文档同步（CHANGELOG v5.3.0 / README / PRD 版本+历史 v5.0-v5.3 / 使用说明活动明细章节 / .gitignore 补 `build_20*/`+`dist_20*/`）
+| 版本 | 日期 | 一句话 | 提交 |
+|------|------|--------|------|
+| v5.5.3 | 2026-11-28 | 本地 OCR 可用 + exe 重打包（38MB）+ 文档同步 + Release | `88586f4` |
+| v5.5.0~5.5.2 | 2026-11-28 | 截图回看 / 12 类分类 / 全链路中文分类 / 虚假活跃治理 | `d845d23` |
+| v5.4.1 | 2026-11-16 | 日志统一 `logs/` + 单实例守卫 + 自启动 + 快捷键修复 | `d845d23` |
+| v5.4.0 | 2026-09-23 | 速记标签化 + 洞察收件箱双写 + 旧库搬移 + 拼音词典修复 | `8717680` `1c13c07` |
+| v5.3.0 | 2026-09-15 | 输入采集准确性（键盘钩子 C 系列 + UIA/COM B 系列） | `970635f` |
+| v5.2.0 | 2026-09-09 | 拼音智能识别 2.0（离线引擎 + AI 增强） | 无独立提交¹ |
+| v5.1.0 | 2026-09-08 | AI 周度洞察 + 全局搜索命令面板 | 无独立提交¹ |
+| v5.0.0/5.0.1 | 2026-09-07~08 | 驾驶舱 + 速记 + 项目表 | 无独立提交¹ |
+| v4.4.0 | 2026-08-14 | 待办删除归档 | `b26a91a2` |
+| v4.3.x | 2026-08-11~14 | 安全加固 / 待办看板增强 / UI 换肤 | 已发 Release |
 
-**v5.0-v5.2（2026-09-07~09-09，均已开发完成未推送）：**
-- v5.2.0 拼音智能识别 2.0：Pinyin2Hanzi 离线分层引擎（DAG→HMM→单字兜底）+ 部分转换策略 + AI 增强（LLM 批量，简拼/混拼还原）；`启动.bat` 等 5 个 bat 转 CRLF（修 LF 闪退）
-- v5.1.0 个人工作台 Phase 1：AI 周度洞察（LLM+本地双模式）+ Ctrl+K 全局搜索命令面板
-- v5.0.0/v5.0.1：驾驶舱 + 速记 + projects 表 + 全局搜索；exe 重打包修复旧版启动报错
+¹ `.git` 曾在 v5.3.0 前严重损坏（`objects/pack` 丢失），v4.3.2~v5.2.0 无独立提交对象，内容以 CHANGELOG/PRD 为准。
 
-**更早：v4.4.0 待办删除归档（commit `b26a91a2`，未推送）；v4.3.x 安全加固/看板/换肤（已发 Release）。**
+**关键设计决策留档**（细节见 `CLAUDE.md`）：
+- 采集：键盘钩子用 ctypes `WH_KEYBOARD_LL`（不用 pynput，打包环境会静默回退空实现）；UIA 必须独立子进程（主进程 import comtypes 会毁 WebView2）；WPS 表格走 COM
+- 截图/OCR：只截活动窗口 + 变化检测；OCR 依赖外挂 `vendor/`，不打包进 exe
+- 分类：12 类 + `custom_rules` 热生效；全链路（活动/搜索/日报/Markdown/待办/REST/截图）统一中文分类
+- 报告图表：纯 SVG，不用 ECharts（PDF 打印会丢 Canvas 图）
 
 ## 4. 下一步计划
-1. **推送 v5.5.3 到 GitHub main**（本轮）：文档与打包改动一并提交；无 tty 推送用 gh credential helper（见 §7）
-2. **【已完成】重打包 exe（2026-11-28 17:43）**：`blackbox.spec` 显式排除 cv2/onnxruntime/rapidocr（否则 exe 涨到 94MB 且可能与 vendor 冲突），`ScreenshotCapture` 初始化即挂载 `vendor/`；打包版实测 OCR 869 字（旧版 0 字）。重打包流程仍是：关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec` → 重启 + 检查自启 Run 项
-3. **【可选】发布 GitHub Release**：`git tag -a v5.5.3 -m "..."` → `git push origin v5.5.3` → `gh release create v5.5.3 dist/WorkTrace.exe`
-4. 待用户试用反馈后定后续方向（见 PRD §2）
+1. **【已完成】v5.5.3 全流程（2026-11-28）**：文档同步 → 重打包（17:43）→ 推送 main（`88586f4`）→ GitHub Release（17:58，Latest）
+2. **验证期观察**：跑 v5.5.3 一段时间，重点看 ① 打包版 OCR 连续多张是否稳定（大图内存/耗时）② 变化检测是否漏截或截太频 ③ 分类是否还有未覆盖的应用（补 `classification.custom_rules` 即可热生效）④ `ocr_records` 增长对磁盘的影响（90天/1GB 自动清理是否生效）
+3. **维护提醒**：自启 Run 项会被清理类软件整条删除，建议每周看一眼 `Get-Process WorkTrace`；失效时按 `docs/开机自启动方法.txt` 重建
+4. 待试用反馈后定后续方向（PRD §2 第三期：生态扩展与国际化）
+5. 下次发版流程：改版本号 → 前端 `npm run build:desktop` → 关 exe → `pyinstaller --noconfirm blackbox.spec` → 更新 CHANGELOG/README/PRD/HANDOVER → 提交推送 → tag + `gh release create`
 
 ## 5. 关键文件 & 环境
 - 本轮（v5.5.3）改动：`src/collector/screenshot_capture.py`（vendor 路径用 `settings._app_root`）、`requirements.txt`（OCR 版本锁定注释）、`.gitignore`（+vendor/）、`pyproject.toml`/`src/ui/web_api.py`/`AboutView.tsx`（版本 5.5.3）、CHANGELOG/README/PRD/使用说明/HANDOVER
 - v5.5.0~5.5.2 改动：新增 `src/ai/vision_summary.py`、`src/collector/screenshot_capture.py`、`src/processor/{session_merge.py,system_processes.py}`；前端 `ScreenshotsView.tsx`；改 `database.py`/`app_classifier.py`/`session_manager.py`/各 collector 与 report/markdown 链路
-- 产物：`web_frontend/`（含截图回看页）；`dist/WorkTrace.exe`（v5.5.2，v5.5.3 待打包）；`vendor/`（OCR 依赖，340MB，不入库）
+- 产物：`web_frontend/`（含截图回看页，2026-11-28 重建）；`dist/WorkTrace.exe`（**v5.5.3，38MB，17:43 重打包**）；`vendor/`（OCR 依赖，340MB，不入库，勿删）
 - 技术栈：Python 3.13（ctypes WH_KEYBOARD_LL / pywebview / UIA 子进程 + WPS COM / RapidOCR 可选）+ React18/TS/Vite + SQLite(WAL) + OpenAI 兼容 LLM（默认智谱 GLM）+ 缓存管理员权限下安装的 onnxruntime 1.20.1
 - 运行：`python -m src.main --gui`；打包：先关 WorkTrace.exe → `pyinstaller --noconfirm blackbox.spec`；前端：`cd 界面优化/优化图设计为macOS风格 && npm run build:desktop`（→ `web_frontend/`）
 - 数据库（唯一）：`data/blackbox.db`（项目根）；运行日志 `logs/worktrace.log`；截图 `logs/screenshots/`
-- 测试：`python -m pytest -q`（**535 passed**，v5.5.2 基线；沙箱内加 `-p no:cacheprovider` + `PYTHONDONTWRITEBYTECODE=1`）
+- 测试：`python -m pytest -q`（**539 passed**，v5.5.3 基线；沙箱内加 `-p no:cacheprovider` + `PYTHONDONTWRITEBYTECODE=1`）
 
 ## 6. 已知的坑 & 注意事项
 - **OCR 依赖版本（v5.5.3）**：onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下加载 `.pyd` 会 `0xC0000005` 崩溃；必须锁 `1.20.1 / 2.2.6 / rapidocr 1.2.3`，装到 `vendor/`（gitignored）。冻结 exe 里 `__file__` 指向 `_MEI` 临时目录，vendor 路径必须用 `settings._app_root` 解析
@@ -81,9 +84,9 @@
 
 ## 7. 如何续上
 1. 读本文件 + `CLAUDE.md`
-2. **当前状态**：v5.5.2 已在本地（`dist/WorkTrace.exe` 运行中）；v5.5.3 源码 + 文档已就绪、本轮推送 GitHub main。GitHub main 远端此前停在 v5.4.0（`1c13c07`，ahead 2），本轮把 v5.4.1~v5.5.3 全部推上去
+2. **当前状态**：v5.5.3 已完整发布——提交 `88586f4` 已推送 main（0 ahead / 0 behind），GitHub Release 已标记 **Latest**（tag `v5.5.3`，附件 `WorkTrace.exe` 39,503,339 字节）；本机运行中的就是该版 exe，OCR 实测 869 字
 3. 验证路径：启动 `dist\WorkTrace.exe` → 侧栏「截图回看」查截图/画面文字/CAD 概要 → 「统计」按中文分类 → 报告页「洞察」(AI 周度洞察) → 速记标签与收件箱
-4. 确认基线：`python -m pytest -q`（应 **535 passed / 0 failed**，v5.5.2 基线）
+4. 确认基线：`python -m pytest -q`（应 **539 passed / 0 failed**）
 5. 发版流程：`git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → `gh release create vX.Y.Z dist/WorkTrace.exe --title ... --notes-file ...`（先 `pyinstaller --noconfirm blackbox.spec` 重打包）
 6. 采集链路相关改 `src/collector/` + `src/main.py`；截图/OCR 改 `screenshot_capture.py` + `vendor/`；分类改 `app_classifier.py` + `config.yaml:classification.custom_rules`；前端改 `界面优化/.../src/app/`；UI 配色只动 `theme.css`
 7. ⚠️ 推送凭据：无 tty 时用 `git -c credential.helper= -c credential.helper="!C:/Users/Gotron/.agent-reach/tools/gh/bin/gh auth git-credential" push origin main`

@@ -1,5 +1,5 @@
 职迹 WorkTrace · 开机自启动与日志位置说明
-最后更新：2026-11-16
+最后更新：2026-12-01（补充截图目录与原地升级说明；自启动路径自 2026-11-16 起未变）
 
 ════════════════════════════════════════
 一、当前生效的自启动方案（注册表 Run 项）
@@ -11,6 +11,9 @@
 
 效果：登录后随系统自动启动（未加延迟，约与其它登录项同时启动）。
 可见性：任务管理器 → 启动 应用列表里能看到「WorkTrace」，可开关。
+
+说明：exe 一直是原地替换（路径不变，仅文件内容更新），所以重打包 / 升级
+      后 Run 项无需改动；只有移动目录或改文件名时才需按下面的命令更新。
 
 查看当前值：
     Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name WorkTrace
@@ -50,6 +53,7 @@ D:\AI 学习\AI coding\职迹\logs\
     工作日志与报告（*.md）      logs\daily\
     历史日志归档                logs\archive\
     当前运行日志                logs\worktrace.log
+    活动窗口截图（JPEG）        logs\screenshots\YYYY-MM-DD\
 
 运行日志已改为轮转：单文件 5MB，最多保留 5 个历史文件
 （worktrace.log.1 ~ .5），不会再无限膨胀。
