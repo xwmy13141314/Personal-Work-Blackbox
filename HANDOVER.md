@@ -93,6 +93,6 @@
 4. 确认基线：`python -m pytest -q`（应 **539 passed / 0 failed**）
 5. 发版流程：`git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → `gh release create vX.Y.Z dist/WorkTrace.exe --title ... --notes-file ...`（先 `pyinstaller --noconfirm blackbox.spec` 重打包）
 6. 采集链路相关改 `src/collector/` + `src/main.py`；截图/OCR 改 `screenshot_capture.py` + `vendor/`；分类改 `app_classifier.py` + `config.yaml:classification.custom_rules`；前端改 `界面优化/.../src/app/`；UI 配色只动 `theme.css`
-7. ⚠️ 推送凭据：无 tty 时用 `git -c credential.helper= -c credential.helper="!C:/Users/Gotron/.agent-reach/tools/gh/bin/gh auth git-credential" push origin main`
+7. ⚠️ 推送凭据：无 tty 时用 `git -c credential.helper= -c credential.helper="!gh auth git-credential" push origin main`（`gh` 需在 PATH；本机绝对路径已省略）
 8. ⚠️ 数据位置：exe 在项目内 `dist/` 时数据落在**项目根** `data/`；旧的 `dist/dist/` 已停用，别再启动以免「双库」分叉
 9. ⚠️ 隐私红线：提交前务必 `git status --short` 核对，确认无 `data/`/`logs/`/`config/config.yaml`/`vendor/`/`backups/` 及任何真实 API Key
