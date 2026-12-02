@@ -279,6 +279,10 @@ vendor/                          # 可选本地 OCR 依赖（gitignored，不上
 
 详见 `CHANGELOG.md`。
 
+### v5.5.4 (2026-12-02) — 修复「在文件夹中显示」打开错误位置
+- 截图回看的「在文件夹中显示」原来用 `explorer /select,路径`，引号位置不对导致 `/select` 失效——路径含中文/空格时实际打开的是「文档」文件夹，看不到图片
+- 改用 Windows Shell API `SHOpenFolderAndSelectItems`，正确打开截图目录并选中文件；文件已被清理时给出明确提示，API 失败时降级为打开所在目录
+
 ### v5.5.3 (2026-11-28) — 本地 OCR 遗留项解决 + 重打包 + 文档同步
 - **截图 OCR 可用**：定位并解决此前的安装/崩溃问题——残留半安装 onnxruntime、以及 onnxruntime 1.32.0 + numpy 2.5.4 在 Python 3.13 下的 `.pyd` 访问冲突；锁定可用组合 `onnxruntime 1.20.1 / numpy 2.2.6 / rapidocr 1.2.3`，装入项目根 `vendor/`（不入库）。修复冻结 exe 下的 vendor 路径解析
 - **exe 重打包**：`blackbox.spec` 显式排除 OCR 依赖（否则体积从 38MB 涨到 94MB，且可能与 vendor 冲突）；`ScreenshotCapture` 初始化即挂载 vendor（变化检测同样依赖 numpy）。打包版实测 OCR 869 字，旧版为 0 字

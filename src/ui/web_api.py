@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-_APP_VERSION = "5.5.3"
+_APP_VERSION = "5.5.4"
 
 
 class BlackboxAPI:
@@ -1371,16 +1371,82 @@ class BlackboxAPI:
             logger.exception("打开文件对话框异常")
             return None
 
-    def reveal_path(self, path: str) -> dict:
-        """在系统资源管理器中定位到指定文件（Windows: explorer /select）"""
-        import subprocess
+    @staticmethod
+    def _reveal_with_shell(path) -> bool:
+        """用 Shell API 打开所在目录并选中文件（Windows 官方做法）。
+
+        比 `explorer /select` 可靠：explorer 的参数解析不是标准解析，
+        路径含中文/空格时 `"/select,C:\\a b\\x.jpg"` 会让 /select 失效、
+        实际打开「文档」或其它默认位置（2026-12-02 实测复现）。
+        """
+        import ctypes
+        from ctypes import wintypes
+
         try:
-            # explorer 是 GUI 程序不闪控制台，CREATE_NO_WINDOW 仅作保险
-            subprocess.run(
-                ["explorer", f"/select,{path}"],
-                check=False,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
+            shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+            ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+
+            shell32.SHParseDisplayName.argtypes = [
+                wintypes.LPCWSTR,
+                ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_void_p),
+                wintypes.DWORD,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            shell32.SHParseDisplayName.restype = ctypes.c_long
+            shell32.SHOpenFolderAndSelectItems.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_uint,
+                ctypes.c_void_p,
+                ctypes.c_uint,
+            ]
+            shell32.SHOpenFolderAndSelectItems.restype = ctypes.c_long
+
+            hr_init = ole32.CoInitialize(None)
+            pidl = ctypes.c_void_p()
+            try:
+                hr = shell32.SHParseDisplayName(
+                    str(path), None, ctypes.byref(pidl), 0, None
+                )
+                if hr != 0 or not pidl.value:
+                    logger.warning("SHParseDisplayName 失败: hr=0x%X", hr & 0xFFFFFFFF)
+                    return False
+                hr2 = shell32.SHOpenFolderAndSelectItems(pidl, 0, None, 0)
+                if hr2 != 0:
+                    logger.warning(
+                        "SHOpenFolderAndSelectItems 失败: hr=0x%X", hr2 & 0xFFFFFFFF
+                    )
+                    return False
+                return True
+            finally:
+                if pidl.value:
+                    ole32.CoTaskMemFree(pidl)
+                if hr_init in (0, 1):  # S_OK / S_FALSE
+                    ole32.CoUninitialize()
+        except Exception:
+            logger.warning("Shell 定位文件异常，将降级为打开所在目录", exc_info=True)
+            return False
+
+    def reveal_path(self, path: str) -> dict:
+        """在系统资源管理器中定位到指定文件"""
+        import os
+        from pathlib import Path as _Path
+
+        try:
+            target = _Path(path)
+            if not target.exists():
+                logger.warning("定位文件失败，路径不存在: %s", path)
+                return {"ok": False, "error": f"文件不存在：{path}"}
+
+            if target.is_dir():
+                os.startfile(str(target))
+                return {"ok": True}
+
+            if self._reveal_with_shell(target):
+                return {"ok": True}
+
+            # 降级：至少打开所在目录（文件可见，只是不自动选中）
+            os.startfile(str(target.parent))
             return {"ok": True}
         except Exception as e:
             logger.exception("定位文件失败")

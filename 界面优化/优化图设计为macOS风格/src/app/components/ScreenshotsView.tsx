@@ -110,7 +110,15 @@ export function ScreenshotsView({ api, date }: { api: BlackboxApi | null; date: 
             </pre>
           )}
           <button
-            onClick={() => api?.reveal_path(selected.path)}
+            onClick={async () => {
+              setMessage("");
+              try {
+                const r = await api?.reveal_path(selected.path);
+                if (r && !r.ok) setMessage(r.error || "打开失败");
+              } catch {
+                setMessage("打开失败");
+              }
+            }}
             className="flex items-center gap-1.5 text-[11px] text-[var(--wt-accent)] hover:underline"
           >
             <FolderOpen className="w-3.5 h-3.5" />

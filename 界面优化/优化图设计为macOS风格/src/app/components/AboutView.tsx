@@ -4,7 +4,7 @@ import logo from "@/assets/logo.png";
 
 // ==================== 关于视图 ====================
 
-const APP_VERSION = "5.5.3";
+const APP_VERSION = "5.5.4";
 const APP_TAGLINE = "您的私有工作黑盒";
 const CONTACT_EMAIL = "xwmy1314@gmail.com";
 const GITHUB_URL = "https://github.com/xwmy13141314/Personal-Work-Blackbox";
