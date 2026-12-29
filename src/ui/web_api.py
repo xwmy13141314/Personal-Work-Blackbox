@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-_APP_VERSION = "5.5.4"
+_APP_VERSION = "5.5.5"
 
 
 class BlackboxAPI:
@@ -45,26 +45,53 @@ class BlackboxAPI:
         return {"ready": True, "version": _APP_VERSION}
 
     def get_status(self) -> dict:
-        """采集状态快照"""
+        """采集状态快照
+
+        时长口径（v5.5.5 起明确区分）：
+        - elapsed_seconds / recording_seconds：今日墙钟录制跨度
+          （今日首条会话起点 → 当前或末条终点），跨应用重启不重置；
+        - active_seconds：今日有效活跃时长（扣除空闲与采集中断），
+          用于驾驶舱/统计视图；
+        - started_at：今日首次采集时间（来自 DB），started 后即使重启也不漂移；
+        - process_started_at：本次进程启动时间，仅作悬浮提示。
+        """
         engine = self._engine
         today = datetime.now().strftime("%Y-%m-%d")
-        recording_seconds = 0.0
+        active_seconds = 0.0
+        elapsed_seconds = 0.0
         segment_count = 0
+        first_started_at: str | None = None
         try:
             if engine._db.is_connected:
                 # 今日累计活跃时长（聚合各应用 active_seconds）
                 stats = engine._db.query_app_usage_stats(today)
-                recording_seconds = sum(s.get("active_seconds", 0) for s in stats)
+                active_seconds = sum(s.get("active_seconds", 0) for s in stats)
                 # 今日文本片段数
                 segment_count = len(engine._db.query_all_text_for_date(today))
+                # 今日墙钟跨度 + 首次采集时间（跨重启稳定）
+                first_started_at, last_end = engine._db.query_today_session_bounds(today)
+                if first_started_at:
+                    start_dt = datetime.fromisoformat(first_started_at)
+                    if engine._running:
+                        end_dt = datetime.now()
+                    elif last_end:
+                        end_dt = datetime.fromisoformat(last_end)
+                    else:
+                        end_dt = start_dt
+                    elapsed_seconds = max(0.0, (end_dt - start_dt).total_seconds())
         except Exception:
             logger.exception("读取状态失败")
+        if first_started_at is None:
+            first_started_at = self._recording_started_at
         return {
             "is_running": engine._running,
             "is_paused": self._is_paused,
             "is_privacy": engine.is_privacy_mode,
-            "started_at": self._recording_started_at,
-            "recording_seconds": round(recording_seconds, 1),
+            "started_at": first_started_at,
+            "process_started_at": self._recording_started_at,
+            "recording_seconds": round(elapsed_seconds, 1),
+            "active_seconds": round(active_seconds, 1),
+            "elapsed_seconds": round(elapsed_seconds, 1),
             "segment_count": segment_count,
             "today": today,
         }

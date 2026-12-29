@@ -645,13 +645,18 @@ export default function App() {
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] py-0.5">
                 <span className="text-[var(--wt-text-muted)]">今日时长</span>
-                <span className="text-[var(--wt-text)] font-medium">{status ? fmtDuration(status.recording_seconds) : "-"}</span>
+                <span className="text-[var(--wt-text)] font-medium">{status ? fmtDuration(status.elapsed_seconds) : "-"}</span>
+              </div>
+              <div className="flex items-center justify-between text-[10px] py-0.5" title="扣除空闲与采集中断后的实际活跃时长">
+                <span className="text-[var(--wt-text-muted)]">有效活跃</span>
+                <span className="text-[var(--wt-text)] font-medium">{status ? fmtDuration(status.active_seconds) : "-"}</span>
               </div>
               <div className="flex items-center justify-between text-[10px] py-0.5">
                 <span className="text-[var(--wt-text-muted)]">片段数</span>
                 <span className="text-[var(--wt-text)] font-medium">{status?.segment_count?.toLocaleString() ?? "-"}</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] py-0.5">
+              <div className="flex items-center justify-between text-[10px] py-0.5"
+                   title={status?.process_started_at ? `今日首次采集；本次进程启动 ${status.process_started_at.slice(11, 16)}` : "今日首次采集时间"}>
                 <span className="text-[var(--wt-text-muted)]">启动时间</span>
                 <span className="text-[var(--wt-text)] font-medium">{status?.started_at ? status.started_at.slice(11, 16) : "--:--"}</span>
               </div>

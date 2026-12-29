@@ -849,6 +849,23 @@ class Database:
             for row in rows
         ]
 
+    def query_today_session_bounds(self, date: str) -> tuple[str | None, str | None]:
+        """查询某日首条采集起点与末条采集终点（ISO 字符串）。
+
+        用于「今日时长」的墙钟跨度与「启动时间」显示：数据来自 DB，
+        应用重启后不会重置为本次进程启动时间。
+        """
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT MIN(start_time), MAX(COALESCE(end_time, start_time)) "
+                "FROM sessions WHERE DATE(start_time) = ?",
+                (date,),
+            )
+            row = cur.fetchone()
+        if not row:
+            return None, None
+        return row[0], row[1]
+
     def query_available_dates(self, limit: int = 30) -> list[str]:
         """查询有采集数据的日期列表（最近的优先）"""
         with self._cursor() as cur:

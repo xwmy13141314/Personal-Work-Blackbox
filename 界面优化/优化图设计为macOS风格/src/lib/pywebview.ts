@@ -7,8 +7,11 @@ export interface Status {
   is_running: boolean
   is_paused: boolean
   is_privacy: boolean
-  started_at: string | null
-  recording_seconds: number
+  started_at: string | null          // 今日首次采集时间（来自 DB，跨重启稳定）
+  process_started_at: string | null  // 本次进程启动时间（悬浮提示用）
+  recording_seconds: number          // 兼容别名 = elapsed_seconds
+  elapsed_seconds: number            // 今日墙钟录制跨度
+  active_seconds: number             // 今日有效活跃时长
   segment_count: number
   today: string
 }
@@ -542,7 +545,10 @@ const mockApi: BlackboxApi = {
     is_paused: false,
     is_privacy: false,
     started_at: new Date().toISOString(),
+    process_started_at: new Date().toISOString(),
     recording_seconds: 8700,
+    elapsed_seconds: 8700,
+    active_seconds: 5100,
     segment_count: 5542,
     today: new Date().toISOString().slice(0, 10),
   }),
